@@ -82,7 +82,7 @@
     (mhtml-ts-mode      mhtml-mode)    ; lspmux 聚合 html+css+ts
     (css-ts-mode        css-mode)      ; lspmux → vscode-css
     (bash-ts-mode       sh-mode)       ; lspmux → shfmt
-    (java-ts-mode       java-mode))    ; lspmux → jdtls
+    (java-ts-mode       java-mode))    ; 连上 lspmux；jdtls 只在用户配置里声明
   "每个元素是 (TS-MODE 原生-MODE …)，nil 表示无对应 mode。")
 
 (defun iys/lspmux--auto-index-p (project)
@@ -101,11 +101,11 @@
   "叠到 lspmux 默认表上的配置，nil 表示不传。
 结构同 lspmux.toml：:language 与 :server 是向量，工作区 lspmux.toml 仍后盖过。")
 
-;; 不传 jdtls 的 server：用户配置里的 argv 含本机 JDK，同名会整段盖掉。shell 只跑 shfmt。
-(setq iys/lspmux-config
-      '(:language [(:id "java" :servers ["jdtls"])
-                   (:id "shellscript" :servers [] :format ["shfmt"])
-                   (:id "sh" :servers [] :format ["shfmt"])]))
+;; 保持 nil。哪些 mode 连 lspmux 由下面的 mode 表决定。
+;; shfmt 在 lspmux 内置表里。jdtls 这类跟机器走的项写用户配置
+;; （Linux ~/.config/lspmux/config.toml，Windows %AppData%\lspmux\config\config.toml），
+;; 要同时写 [[language]] 和 [[server]]。Emacs 不写 servers = ["jdtls"]，
+;; 否则没装的机器会关掉 Java 的 ctags。
 
 (defun iys/lspmux-contact (_interactive project)
   (let ((opts (list :autoIndex (if (iys/lspmux--auto-index-p project) t :json-false))))

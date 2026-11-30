@@ -43,7 +43,7 @@ M-x iys/check-external-programs
 | `clangd` | C/C++ |
 | `pyright-langserver` | Python |
 | `gopls` | Go |
-| `jdtls` | Java。服务器自己要 JDK 25；PATH 上的 `java` 仍可以是项目用的旧 JDK |
+| `jdtls` | 该机器的 lspmux 用户配置把 Java 指到它时才要。没配则 Java 走 ctags |
 | `rust-analyzer` | Rust |
 
 eglot 只连 `lspmux`。打开某种语言时 mux 才拉对应上游；上游仍要在 PATH 上（mux 按 argv 拉子进程，不负责安装）。

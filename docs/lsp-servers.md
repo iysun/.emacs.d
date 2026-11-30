@@ -11,7 +11,7 @@ eglot **只连** `lspmux`；下面各语言服务器是 mux 按 languageId 拉�
 - **更新**：lspmux `main` 推送后 `git submodule update --remote vendor/lspmux`，再 `--force` 重装
 - **触发**：`init-lsp.el` 里所有托管 mode
 - **行为**：`vendor/lspmux/docs/design.md`。配置片段见 `vendor/lspmux/README.md`。
-- **本仓怎么接**：`iys/lspmux-config` 声明 java 用 jdtls，以及 shell 的 `shfmt`。jdtls 的 argv（含本机 JDK）在用户配置 `%APPDATA%\lspmux\config\config.toml`，Emacs 不再传同名 server。
+- **本仓怎么接**：`iys/lspmux-config` 保持 `nil`。Emacs 只决定哪些 mode 连上 lspmux。`shfmt` 在内置表里。Java 仍连 lspmux；用不用 `jdtls` 由该机器的用户配置决定。没写 `[[language]] id = "java"` 时走 ctags。
 
 ## Go — gopls
 
@@ -35,13 +35,11 @@ gopls 安装到 `$GOPATH/bin`（默认 `~/go/bin`），确保该目录在 `PATH`
 - **验证**：`typescript-language-server --version`
 - **触发 mode**：`js-ts-mode`, `typescript-ts-mode`, `tsx-ts-mode`
 
-## Java — jdtls
+## Java
 
-- **安装**：服务器跑在 JDK 25 上。把发行包的 `bin` 放进 PATH，入口是无扩展名的 `jdtls`（`#!/usr/bin/env python3`）。Windows 上 lspmux 读这行 shebang 再启动解释器；同目录的 `jdtls.bat` 末尾有 `pause`，不会用它。`--java-executable` 指向 JDK 25 的 argv 写在用户配置 `%APPDATA%\lspmux\config\config.toml`，不改项目用的 `java`。官方脚本按当前目录名把 `-data` 分开。不在 lspmux 内置表里。
-- **验证**：`jdtls` 能被启动且对 `initialize` 返回结果
-- **触发 mode**：`java-ts-mode`、`java-mode`
-
-tags 仍然开着。没有 jdtls 时这一路会被跳过，补全和跳转退回 ctags。
+- **触发 mode**：`java-ts-mode`、`java-mode`。两条都连 lspmux，Emacs 不声明上游。
+- **没有用户配置时**：不拉语言服务器，跳转、悬停、补全走 ctags。
+- **要用 jdtls 的机器**：在用户配置里同时写 `[[language]] id = "java" servers = ["jdtls"]` 和 `[[server]]`。Linux 是 `~/.config/lspmux/config.toml`，Windows 是 `%AppData%\lspmux\config\config.toml`。argv 里的 `--java-executable` 指向跑语言服务器的 JDK。入口是无扩展名的 `jdtls`，不要用同目录带 `pause` 的 `jdtls.bat`。改完 `M-x eglot-reconnect`。
 
 ## C / C++ — clangd
 

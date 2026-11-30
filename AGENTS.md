@@ -88,7 +88,7 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 `init-format`（`SPC f` = `iys/format-buffer` → `eglot-format` → lspmux；shell 等无 LSP 的语言由 mux 跑 `format` argv，已卸 apheleia）。定义跳转在 `lspmux-async-mode` 里走 `gd` / `M-.`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。声明了服务器的语言只走上游，其余语言只走 ctags，citre 已卸。
 Emacs 项目（`.project` / `.git` / `project-list-file`）打开时 mux 自动建 tags；否则 `SPC c` = `iys/lspmux-index`。
 `gh` 有 eglot 时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）。没有服务器时仍是 `iys/doc-at-point`（通知已在则落到普通窗口再选/复制，否则弹文档）。`gd` / `M-.` 同样：有服务器走 lspmux，否则 xref。
-`lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：eglot 调 PATH 上的 `lspmux`（`cargo install --path vendor/lspmux --bin lspmux`）。`iys/lspmux-config` 声明 java 用 jdtls，以及 shell 的 `shfmt`。jdtls 的 argv（含本机 JDK）在用户配置 `%APPDATA%\lspmux\config\config.toml`，Emacs 不要再传同名 server。
+`lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：eglot 调 PATH 上的 `lspmux`（`cargo install --path vendor/lspmux --bin lspmux`）。`iys/lspmux-config` 保持 `nil`，不叠语言表。`shfmt` 在 lspmux 内置表里。某台机器要不要 `jdtls`、JDK 路径是什么，写那台机器的用户配置（`[[language]]` 和 `[[server]]` 一起写）。Emacs 不声明 `servers = ["jdtls"]`，否则没装的机器会关掉 Java 的 ctags。
 
 ## 本机第三方程序
 
