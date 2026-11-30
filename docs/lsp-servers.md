@@ -35,7 +35,7 @@ gopls 安装到 `$GOPATH/bin`（默认 `~/go/bin`），确保该目录在 `PATH`
 
 ## Java — jdtls
 
-- **安装**：服务器跑在 JDK 25 上。发行包解到固定目录，PATH 上要有名为 `jdtls` 的入口（Windows 用 scoop shim 指到官方 `bin/jdtls`，因为 lspmux 用 `CreateProcess`，找不到 `.bat`）。官方脚本按当前目录名把 `-data` 分开。
+- **安装**：服务器跑在 JDK 25 上。把发行包的 `bin` 放进 PATH，入口是无扩展名的 `jdtls`（`#!/usr/bin/env python3`）。Windows 上 lspmux 读这行 shebang 再启动解释器；同目录的 `jdtls.bat` 末尾有 `pause`，不会用它。`JAVA_HOME` 要指向 JDK 25。官方脚本按当前目录名把 `-data` 分开。
 - **验证**：`jdtls` 能被启动且对 `initialize` 返回结果
 - **触发 mode**：`java-ts-mode`、`java-mode`
 
