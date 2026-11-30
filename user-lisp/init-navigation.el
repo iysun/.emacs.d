@@ -1,5 +1,5 @@
 ;; -*- lexical-binding: t; -*-
-;; 定义跳转不走 xref：eglot 的 xref 会在主线程上等到回应。
-;; `gd` / `M-.` 在 lspmux-async-mode 里发 lspmux/definition。
+;; 有 eglot 时 gd/M-. 发 lspmux/definition，不走会在主线程上等待的 xref。
+;; 没有服务器（如 emacs-lisp）时 `iys/lsp-definition' 仍走 xref。
 
 (provide 'init-navigation)

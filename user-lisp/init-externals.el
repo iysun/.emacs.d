@@ -22,6 +22,7 @@
     (:bin "clangd" :class lang :why "C/C++")
     (:bin "pyright-langserver" :class lang :why "Python")
     (:bin "gopls" :class lang :why "Go")
+    (:bin "jdtls" :class lang :why "Java（lspmux 上游；运行时要 JDK 25，和项目编译用的 java 分开）")
     (:bin "rust-analyzer" :class lang :why "Rust")
     (:bin "cc" :class feature :why "treesit-install-language-grammar 编译 grammar")
     (:bin "fcitx5-remote" :class feature :os (gnu/linux darwin) :why "退出插入态切英文；C-SPC 开输入法")

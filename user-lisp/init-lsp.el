@@ -1,12 +1,39 @@
 ;;; init-lsp.el --- tree-sitter 模式路由 + eglot 挂载与调优  -*- lexical-binding: t; -*-
 
+(eval-when-compile (require 'evil))
 (require 'init-lsp-symbols)
 
 ;; 客户端和协议一起钉在 submodule 里。路径只相对这份配置。
 (load (expand-file-name "vendor/lspmux/emacs/lspmux-async" user-emacs-directory))
 
+(defun iys/lsp-definition ()
+  "跳到定义。有 eglot 时发 lspmux 通知，否则走 xref。"
+  (interactive)
+  (if (lspmux-async--server)
+      (call-interactively #'lspmux-async-definition)
+    (call-interactively #'xref-find-definitions)))
+
+(defun iys/lsp-hover ()
+  "看光标处的文档。有 eglot 时等 lspmux，否则用 `iys/doc-at-point'。"
+  (interactive)
+  (if (lspmux-async--server)
+      (call-interactively #'lspmux-async-hover)
+    (call-interactively #'iys/doc-at-point)))
+
+;; 子模块把 gd/M-./gh 绑死在 lspmux 上，没服务器就报「没有 LSP」。
+;; 这份 with-eval-after-load 必须晚于 lspmux-async.el 里的那份，否则会被盖回去。
+(with-eval-after-load 'evil
+  (evil-define-minor-mode-key 'normal 'lspmux-async-mode
+    (kbd "gd") #'iys/lsp-definition
+    (kbd "M-.") #'iys/lsp-definition
+    (kbd "gh") #'iys/lsp-hover))
+
 (declare-function lspmux-async-complete "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
+(declare-function lspmux-async--server "lspmux-async")
+(declare-function lspmux-async-definition "lspmux-async")
+(declare-function lspmux-async-hover "lspmux-async")
+(declare-function iys/doc-at-point "init-notify")
 (declare-function eglot-xref-backend "eglot")
 (declare-function eglot-hover-eldoc-function "eglot")
 
@@ -54,7 +81,8 @@
     (rust-ts-mode       rust-mode)     ; lspmux → rust-analyzer
     (mhtml-ts-mode      mhtml-mode)    ; lspmux 聚合 html+css+ts
     (css-ts-mode        css-mode)      ; lspmux → vscode-css
-    (bash-ts-mode       sh-mode))      ; lspmux → shfmt
+    (bash-ts-mode       sh-mode)       ; lspmux → shfmt
+    (java-ts-mode       java-mode))    ; lspmux → jdtls
   "每个元素是 (TS-MODE 原生-MODE …)，nil 表示无对应 mode。")
 
 (defun iys/lspmux--auto-index-p (project)
@@ -139,7 +167,9 @@
                   (typescript-ts-mode :language-id "typescript")
                   (typescript-mode :language-id "typescript")
                   (sh-mode :language-id "shellscript")
-                  (bash-ts-mode :language-id "shellscript"))
+                  (bash-ts-mode :language-id "shellscript")
+                  (java-mode :language-id "java")
+                  (java-ts-mode :language-id "java"))
                 #'iys/lspmux-contact))
 
   (defun iys/lsp-complete ()

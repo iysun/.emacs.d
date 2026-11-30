@@ -233,6 +233,9 @@ eshell 里第二条是「只在参数位生效的 pcomplete」：历史没命中
 comint 不加 pcomplete：那边的命令补全同样要扫 PATH，坑一样，且没有 eshell 这种统一
 入口，留待真需要时再单独处理。
 
+emacs-lisp 没有语言服务器。菜单和灰字预览都读这份列表，不把
+`elisp-completion-at-point' 放进来的话，C-M-i 只能看到缓冲区里出现过的词。
+
 其它 buffer 只用本地词。LSP 候选在 `lspmux-async' 的菜单里，不走这条同步 capf。"
   (cond
    ((derived-mode-p 'eshell-mode)
@@ -240,6 +243,8 @@ comint 不加 pcomplete：那边的命令补全同样要扫 PATH，坑一样，�
             iys/completion-preview-capfs))
    ((derived-mode-p 'comint-mode)
     (cons #'cape-history iys/completion-preview-capfs))
+   ((derived-mode-p 'emacs-lisp-mode)
+    (cons #'elisp-completion-at-point iys/completion-preview-capfs))
    (t iys/completion-preview-capfs)))
 
 (defun iys/completion-preview--local-capfs (orig &rest args)

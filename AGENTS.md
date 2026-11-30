@@ -87,7 +87,7 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 
 `init-format`（`SPC f` = `iys/format-buffer` → `eglot-format` → lspmux；shell 等无 LSP 的语言由 mux 跑 `format` argv，已卸 apheleia）。定义跳转在 `lspmux-async-mode` 里走 `gd` / `M-.`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。上游 LSP 和 mux 的 tags 索引可以同时用，citre 已卸。
 Emacs 项目（`.project` / `.git` / `project-list-file`）打开时 mux 自动建 tags；否则 `SPC c` = `iys/lspmux-index`。
-`gh` 在 `lspmux-async-mode` 里是 `lspmux-async-hover`（等 `lspmux/hoverResult`）。其它 buffer 仍是 `iys/doc-at-point`（通知已在则落到普通窗口再选/复制，否则弹文档）。
+`gh` 有 eglot 时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）。没有服务器时仍是 `iys/doc-at-point`（通知已在则落到普通窗口再选/复制，否则弹文档）。`gd` / `M-.` 同样：有服务器走 lspmux，否则 xref。
 `lspmux` 源码以 submodule 钉在 `vendor/lspmux`；eglot 仍调 PATH 上的二进制（`cargo install --path vendor/lspmux --bin lspmux`）。
 
 ## 本机第三方程序
