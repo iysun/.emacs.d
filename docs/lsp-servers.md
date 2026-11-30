@@ -10,6 +10,7 @@ eglot **只连** `lspmux`；下面各语言服务器是 mux 按 languageId 拉�
 - **验证**：`lspmux --help`
 - **更新**：lspmux `main` 推送后 `git submodule update --remote vendor/lspmux`，再 `--force` 重装
 - **触发**：`init-lsp.el` 里所有托管 mode
+- **编辑器配置**：`initialize` 的 `initializationOptions.config` 按 toml 同一结构叠到默认表上。HTML 和各语言的一对一 argv 在内置表里。`iys/lspmux-config` 声明 java 用 jdtls，以及 shell 的 `shfmt`。jdtls 的 argv（含本机 JDK）在用户配置里（Windows `%APPDATA%\lspmux\config\config.toml`），Emacs 不再传同名 server。工作区 `lspmux.toml` 仍后盖过。常用片段见 `vendor/lspmux/README.md`。
 
 ## Go — gopls
 
@@ -35,7 +36,7 @@ gopls 安装到 `$GOPATH/bin`（默认 `~/go/bin`），确保该目录在 `PATH`
 
 ## Java — jdtls
 
-- **安装**：服务器跑在 JDK 25 上。把发行包的 `bin` 放进 PATH，入口是无扩展名的 `jdtls`（`#!/usr/bin/env python3`）。Windows 上 lspmux 读这行 shebang 再启动解释器；同目录的 `jdtls.bat` 末尾有 `pause`，不会用它。`JAVA_HOME` 要指向 JDK 25。官方脚本按当前目录名把 `-data` 分开。
+- **安装**：服务器跑在 JDK 25 上。把发行包的 `bin` 放进 PATH，入口是无扩展名的 `jdtls`（`#!/usr/bin/env python3`）。Windows 上 lspmux 读这行 shebang 再启动解释器；同目录的 `jdtls.bat` 末尾有 `pause`，不会用它。`--java-executable` 指向 JDK 25 的 argv 写在用户配置 `%APPDATA%\lspmux\config\config.toml`，不改项目用的 `java`。官方脚本按当前目录名把 `-data` 分开。不在 lspmux 内置表里。
 - **验证**：`jdtls` 能被启动且对 `initialize` 返回结果
 - **触发 mode**：`java-ts-mode`、`java-mode`
 

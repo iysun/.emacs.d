@@ -97,10 +97,21 @@
              (file-equal-p (expand-file-name known) root))
            (project-known-project-roots))))))
 
+(defvar iys/lspmux-config nil
+  "叠到 lspmux 默认表上的配置，nil 表示不传。
+结构同 lspmux.toml：:language 与 :server 是向量，工作区 lspmux.toml 仍后盖过。")
+
+;; 不传 jdtls 的 server：用户配置里的 argv 含本机 JDK，同名会整段盖掉。shell 只跑 shfmt。
+(setq iys/lspmux-config
+      '(:language [(:id "java" :servers ["jdtls"])
+                   (:id "shellscript" :servers [] :format ["shfmt"])
+                   (:id "sh" :servers [] :format ["shfmt"])]))
+
 (defun iys/lspmux-contact (_interactive project)
-  (list "lspmux"
-        :initializationOptions
-        (list :autoIndex (if (iys/lspmux--auto-index-p project) t :json-false))))
+  (let ((opts (list :autoIndex (if (iys/lspmux--auto-index-p project) t :json-false))))
+    (when iys/lspmux-config
+      (setq opts (nconc opts (list :config iys/lspmux-config))))
+    (list "lspmux" :initializationOptions opts)))
 
 (defun iys/lspmux-index ()
   "让 lspmux 为当前文件所在目录建/加载 tags 索引（`lspmux/index`）。"
