@@ -10,7 +10,8 @@ eglot **只连** `lspmux`；下面各语言服务器是 mux 按 languageId 拉�
 - **验证**：`lspmux --help`
 - **更新**：lspmux `main` 推送后 `git submodule update --remote vendor/lspmux`，再 `--force` 重装
 - **触发**：`init-lsp.el` 里所有托管 mode
-- **编辑器配置**：`initialize` 的 `initializationOptions.config` 按 toml 同一结构叠到默认表上。HTML 和各语言的一对一 argv 在内置表里。`iys/lspmux-config` 声明 java 用 jdtls，以及 shell 的 `shfmt`。jdtls 的 argv（含本机 JDK）在用户配置里（Windows `%APPDATA%\lspmux\config\config.toml`），Emacs 不再传同名 server。工作区 `lspmux.toml` 仍后盖过。常用片段见 `vendor/lspmux/README.md`。
+- **行为**：`vendor/lspmux/docs/design.md`。配置片段见 `vendor/lspmux/README.md`。
+- **本仓怎么接**：`iys/lspmux-config` 声明 java 用 jdtls，以及 shell 的 `shfmt`。jdtls 的 argv（含本机 JDK）在用户配置 `%APPDATA%\lspmux\config\config.toml`，Emacs 不再传同名 server。
 
 ## Go — gopls
 
