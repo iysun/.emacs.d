@@ -85,18 +85,6 @@
     (java-ts-mode       java-mode))    ; 连上 lspmux；jdtls 只在用户配置里声明
   "每个元素是 (TS-MODE 原生-MODE …)，nil 表示无对应 mode。")
 
-(defun iys/lspmux--auto-index-p (project)
-  "是否让 lspmux 打开文件时自动建 tags：`.project` / `.git` / `project-list-file`。"
-  (require 'project)
-  (when-let* ((root (and project (ignore-errors (project-root project)))))
-    (let ((root (file-name-as-directory (expand-file-name root))))
-      (or (file-exists-p (expand-file-name ".project" root))
-          (file-exists-p (expand-file-name ".git" root))
-          (seq-some
-           (lambda (known)
-             (file-equal-p (expand-file-name known) root))
-           (project-known-project-roots))))))
-
 (defvar iys/lspmux-config nil
   "叠到 lspmux 默认表上的配置，nil 表示不传。
 结构同 lspmux.toml：:language 与 :server 是向量，工作区 lspmux.toml 仍后盖过。")
@@ -107,14 +95,15 @@
 ;; 要同时写 [[language]] 和 [[server]]。Emacs 不写 servers = ["jdtls"]，
 ;; 否则没装的机器会关掉 Java 的 ctags。
 
-(defun iys/lspmux-contact (_interactive project)
-  (let ((opts (list :autoIndex (if (iys/lspmux--auto-index-p project) t :json-false))))
+(defun iys/lspmux-contact (_interactive _project)
+  ;; autoIndex 关：打开文件不跑 ctags。已有缓存仍会在保存时增量更新。
+  (let ((opts (list :autoIndex :json-false)))
     (when iys/lspmux-config
       (setq opts (nconc opts (list :config iys/lspmux-config))))
     (list "lspmux" :initializationOptions opts)))
 
 (defun iys/lspmux-index ()
-  "让 lspmux 为当前文件所在目录建/加载 tags 索引（`lspmux/index`）。"
+  "让 lspmux 重新生成当前文件所在 content root 的 tags 索引（`lspmux/index`）。"
   (interactive)
   (unless buffer-file-name
     (user-error "没有访问文件"))
@@ -125,7 +114,7 @@
     (jsonrpc-request server :lspmux/index
                      (list :uri (eglot-path-to-uri (expand-file-name buffer-file-name)))
                      :timeout 120)
-    (message "lspmux 已索引")))
+    (message "lspmux 已重建索引")))
 
 (dolist (modes iys/lsp-modes)
   (dolist (m modes)
