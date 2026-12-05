@@ -15,7 +15,7 @@
     (:bin "ctags" :class feature :why "Universal Ctags；lspmux 建/增量符号索引（不写仓库 tags 文件）")
     (:bin "shfmt" :class feature :why "lspmux 格式化 shellscript（sh-mode）")
     (:bin "node" :class feature :why "npm 语言服务器（html/css/ts/pyright）的运行时")
-    (:bin "lspmux" :class lang :why "eglot 唯一入口；源在 vendor/lspmux submodule，cargo install 后进 PATH")
+    (:bin "lspmux" :class lang :why "LSP 客户端入口；源在 vendor/lspmux submodule，cargo install 后进 PATH")
     (:bin "vscode-html-language-server" :class lang :why "HTML（lspmux 上游）")
     (:bin "vscode-css-language-server" :class lang :why "CSS buffer，以及 HTML 里的 <style>")
     (:bin "typescript-language-server" :class lang :why "JS/TS/TSX，以及 HTML 里的 <script>")
