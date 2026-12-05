@@ -4,7 +4,7 @@
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: frames, convenience
 
-;; echo 消息和 `eldoc' 走同一个 posframe。idle eldoc 默认也弹。
+;; echo 消息、hover 文档和 `eldoc' 走同一个 posframe。idle eldoc 默认也弹。
 ;; Emacs 31 的 TTY child frame 也能弹；posframe 不可用时退回默认。
 ;; 不自动启用，开 `iys-notify-mode'。
 
@@ -13,7 +13,7 @@
 (require 'eldoc)
 
 (defgroup iys-notify nil
-  "用 posframe 弹出 echo 消息和交互式文档。"
+  "用 posframe 弹出 echo 消息、hover 文档和 eldoc。"
   :group 'convenience
   :prefix "iys-notify-")
 
@@ -89,7 +89,9 @@
 
 (defvar iys-notify--kind nil)
 (defvar iys-notify--buffer nil)
+(defvar iys-notify--doc-token nil)
 (defconst iys-notify--echo-buffer " *iys-notify*")
+(defconst iys-notify--doc-buffer " *iys-notify-doc*")
 
 (defun iys-notify--workable-p ()
   (and (require 'posframe nil t)
@@ -139,7 +141,8 @@
   (when (and iys-notify--buffer (fboundp 'posframe-hide))
     (posframe-hide iys-notify--buffer))
   (setq iys-notify--kind nil
-        iys-notify--buffer nil))
+        iys-notify--buffer nil
+        iys-notify--doc-token nil))
 
 (defun iys-notify--show (buffer kind &optional string)
   (when (iys-notify--workable-p)
@@ -178,7 +181,26 @@
   "把 TEXT 弹成 echo 通知。下一条命令关掉；`read-event' 期间会留着。"
   (when (and (stringp text)
              (not (string-empty-p (substring-no-properties text))))
+    (setq iys-notify--doc-token nil)
     (iys-notify--show (get-buffer-create iys-notify--echo-buffer) 'echo text)))
+
+;;;###autoload
+(defun iys-notify-show-doc (text &optional token)
+  "把 TEXT 作为可落地的文档通知显示。TOKEN 用于稍后原地更新。"
+  (when (and (stringp text)
+             (not (string-empty-p (substring-no-properties text))))
+    (let ((buffer (get-buffer-create iys-notify--doc-buffer)))
+      (with-current-buffer buffer
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (insert text)))
+      (setq iys-notify--doc-token token)
+      (iys-notify--show buffer 'doc text))))
+
+(defun iys-notify-update-doc (token text)
+  "TOKEN 还是当前文档通知时，用 TEXT 更新它。"
+  (when (eql token iys-notify--doc-token)
+    (iys-notify-show-doc text token)))
 
 (defun iys-notify--eldoc-display (docs interactive)
   "把 eldoc 文档弹成通知。idle 由 `iys-notify-display-idle-eldoc' 控制。"
@@ -187,7 +209,9 @@
     (when (eq iys-notify--buffer eldoc--doc-buffer)
       (iys-notify-hide)))
    ((and (not interactive)
-         (eq iys-notify--kind 'echo))
+         (or (eq iys-notify--kind 'echo)
+             (and (eq iys-notify--kind 'doc)
+                  (not (eq iys-notify--buffer eldoc--doc-buffer)))))
     nil)
    ((and (or interactive iys-notify-display-idle-eldoc)
          (iys-notify--workable-p))
