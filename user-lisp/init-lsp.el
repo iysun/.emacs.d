@@ -92,9 +92,10 @@
     (java-ts-mode       java-mode))    ; 连上 lspmux；jdtls 只在用户配置里声明
   "每个元素是 (TS-MODE 原生-MODE …)，nil 表示无对应 mode。")
 
-(defvaralias 'iys/lspmux-config 'lspmux-client-config
+(defvar iys/lspmux-config nil
   "叠到 lspmux 默认表上的配置，nil 表示不传。
 结构同 lspmux.toml：:language 与 :server 是向量，工作区 lspmux.toml 仍后盖过。")
+(setq lspmux-client-config iys/lspmux-config)
 
 ;; 保持 nil。哪些 mode 连 lspmux 由下面的 mode 表决定。
 ;; shfmt 在 lspmux 内置表里。jdtls 这类跟机器走的项写用户配置
