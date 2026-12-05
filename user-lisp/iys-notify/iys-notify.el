@@ -87,6 +87,21 @@
   "通知子 frame 的边框色。"
   :group 'iys-notify)
 
+(defface iys-notify-markdown-heading
+  '((t :inherit font-lock-function-name-face :weight bold))
+  "文档通知里的 markdown 标题。"
+  :group 'iys-notify)
+
+(defface iys-notify-markdown-code
+  '((t :inherit font-lock-constant-face))
+  "文档通知里的 markdown 代码。"
+  :group 'iys-notify)
+
+(defface iys-notify-markdown-fence
+  '((t :inherit shadow))
+  "文档通知里的代码围栏。"
+  :group 'iys-notify)
+
 (defvar iys-notify--kind nil)
 (defvar iys-notify--buffer nil)
 (defvar iys-notify--doc-token nil)
@@ -184,6 +199,32 @@
     (setq iys-notify--doc-token nil)
     (iys-notify--show (get-buffer-create iys-notify--echo-buffer) 'echo text)))
 
+(defun iys-notify--markdown-fontify ()
+  "给当前 buffer 里常见的 markdown 结构加 face。"
+  (save-excursion
+    (goto-char (point-min))
+    (let ((in-code nil))
+      (while (not (eobp))
+        (cond
+         ((looking-at "^```")
+          (add-face-text-property (line-beginning-position) (line-end-position)
+                                  'iys-notify-markdown-fence t)
+          (setq in-code (not in-code)))
+         (in-code
+          (add-face-text-property (line-beginning-position) (line-end-position)
+                                  'iys-notify-markdown-code t))
+         ((looking-at "^#+ ")
+          (add-face-text-property (line-beginning-position) (line-end-position)
+                                  'iys-notify-markdown-heading t))
+         ((looking-at "^---\\s-*$")
+          (add-face-text-property (line-beginning-position) (line-end-position)
+                                  'shadow t)))
+        (forward-line 1)))
+    (goto-char (point-min))
+    (while (re-search-forward "`\\([^`\n]+\\)`" nil t)
+      (add-face-text-property (match-beginning 1) (match-end 1)
+                              'iys-notify-markdown-code t))))
+
 ;;;###autoload
 (defun iys-notify-show-doc (text &optional token)
   "把 TEXT 作为可落地的文档通知显示。TOKEN 用于稍后原地更新。"
@@ -193,9 +234,10 @@
       (with-current-buffer buffer
         (let ((inhibit-read-only t))
           (erase-buffer)
-          (insert text)))
+          (insert text))
+        (iys-notify--markdown-fontify))
       (setq iys-notify--doc-token token)
-      (iys-notify--show buffer 'doc text))))
+      (iys-notify--show buffer 'doc))))
 
 (defun iys-notify-update-doc (token text)
   "TOKEN 还是当前文档通知时，用 TEXT 更新它。"
