@@ -87,6 +87,7 @@
     (go-work-ts-mode    go-dot-work-mode)
     (rust-ts-mode       rust-mode)     ; lspmux → rust-analyzer
     (mhtml-ts-mode      mhtml-mode)    ; lspmux 聚合 html+css+ts
+    (html-ts-mode       html-mode)
     (css-ts-mode        css-mode)      ; lspmux → vscode-css
     (bash-ts-mode       sh-mode)       ; lspmux → shfmt
     (java-ts-mode       java-mode))    ; 连上 lspmux；jdtls 只在用户配置里声明
