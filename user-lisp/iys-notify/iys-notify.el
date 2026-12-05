@@ -4,7 +4,7 @@
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: frames, convenience
 
-;; echo 消息、hover 文档和 `eldoc' 走同一个 posframe。idle eldoc 默认也弹。
+;; echo 消息、hover 文档和 `eldoc' 走同一个 posframe。idle eldoc 默认不弹。
 ;; Emacs 31 的 TTY child frame 也能弹；posframe 不可用时退回默认。
 ;; 不自动启用，开 `iys-notify-mode'。
 
@@ -47,8 +47,8 @@
   :type 'integer
   :group 'iys-notify)
 
-(defcustom iys-notify-display-idle-eldoc t
-  "非 nil 时 idle eldoc 也弹通知。"
+(defcustom iys-notify-display-idle-eldoc nil
+  "非 nil 时 idle eldoc 也弹通知；默认只在交互式 eldoc 和 hover 时弹。"
   :type 'boolean
   :group 'iys-notify)
 
@@ -219,10 +219,12 @@
     (iys-notify--show eldoc--doc-buffer 'doc))))
 
 (defun iys-notify--eldoc-in-buffer (orig docs interactive)
-  "已经弹了通知，别再拆一个 *eldoc* 窗口。"
-  (if (and (or interactive iys-notify-display-idle-eldoc)
-           docs
-           (iys-notify--workable-p))
+  "已经弹了通知，别再拆一个 *eldoc* 窗口。idle 也按 `iys-notify-swallow-idle-eldoc' 吞掉。"
+  (if (and docs
+           (iys-notify--workable-p)
+           (or interactive
+               iys-notify-display-idle-eldoc
+               iys-notify-swallow-idle-eldoc))
       (progn (eldoc--format-doc-buffer docs) nil)
     (funcall orig docs interactive)))
 
