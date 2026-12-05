@@ -4,7 +4,7 @@
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: frames, convenience
 
-;; echo 消息和交互式 `eldoc' 走同一个 posframe。idle eldoc 默认吞掉。
+;; echo 消息和 `eldoc' 走同一个 posframe。idle eldoc 默认也弹。
 ;; Emacs 31 的 TTY child frame 也能弹；posframe 不可用时退回默认。
 ;; 不自动启用，开 `iys-notify-mode'。
 
@@ -47,8 +47,13 @@
   :type 'integer
   :group 'iys-notify)
 
+(defcustom iys-notify-display-idle-eldoc t
+  "非 nil 时 idle eldoc 也弹通知。"
+  :type 'boolean
+  :group 'iys-notify)
+
 (defcustom iys-notify-swallow-idle-eldoc t
-  "非 nil 时吞掉 idle eldoc 的 echo（只留交互式 `iys-notify-doc-at-point' 弹文档）。"
+  "非 nil 时吞掉 idle eldoc 的 echo；通知由 `iys-notify-display-idle-eldoc' 负责。"
   :type 'boolean
   :group 'iys-notify)
 
@@ -176,15 +181,24 @@
     (iys-notify--show (get-buffer-create iys-notify--echo-buffer) 'echo text)))
 
 (defun iys-notify--eldoc-display (docs interactive)
-  "交互式 `eldoc' 弹通知。idle 不管。
-`interactive' 由 `eldoc--invoke-strategy' 闭包带着，eglot hover 异步回来仍是 t。"
-  (when (and interactive docs (iys-notify--workable-p))
+  "把 eldoc 文档弹成通知。idle 由 `iys-notify-display-idle-eldoc' 控制。"
+  (cond
+   ((null docs)
+    (when (eq iys-notify--buffer eldoc--doc-buffer)
+      (iys-notify-hide)))
+   ((and (not interactive)
+         (eq iys-notify--kind 'echo))
+    nil)
+   ((and (or interactive iys-notify-display-idle-eldoc)
+         (iys-notify--workable-p))
     (eldoc--format-doc-buffer docs)
-    (iys-notify--show eldoc--doc-buffer 'doc)))
+    (iys-notify--show eldoc--doc-buffer 'doc))))
 
 (defun iys-notify--eldoc-in-buffer (orig docs interactive)
   "已经弹了通知，别再拆一个 *eldoc* 窗口。"
-  (if (and interactive (iys-notify--workable-p))
+  (if (and (or interactive iys-notify-display-idle-eldoc)
+           docs
+           (iys-notify--workable-p))
       (progn (eldoc--format-doc-buffer docs) nil)
     (funcall orig docs interactive)))
 
@@ -263,7 +277,7 @@
 
 ;;;###autoload
 (define-minor-mode iys-notify-mode
-  "用 posframe 弹出 echo 消息和交互式 eldoc。
+  "用 posframe 弹出 echo 消息和 eldoc。
 
 echo 到下一条命令关掉（`read-event' 期间会留着）。
 `iys-notify-doc-at-point' 第一次弹文档；通知已在则落到普通窗口。"
