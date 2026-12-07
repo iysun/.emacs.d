@@ -266,18 +266,9 @@
      `(flymake-warning ((t :underline (:style wave :color ,yellow-dark))))
      `(flymake-note    ((t :underline (:style dots :color ,bright))))
   
-     `(eglot-semantic-defaultLibrary ((t nil)))
-     `(eglot-semantic-namespace      ((t :inherit font-lock-type-face)))
-  
-     `(eglot-diagnostic-tag-deprecated-face  ((t :foreground ,dim :strike-through t)))
-     `(eglot-diagnostic-tag-unnecessary-face ((t :background ,tertiary
-                                                 :foreground ,secondary
-                                                 :inherit flymake-warning)))
-     `(eglot-highlight-symbol-face           ((t :inherit lazy-highlight)))
-     `(eglot-inlay-hint-face                 ((t :foreground ,green-dark :italic t)))
-     `(eglot-mode-line                       ((t :foreground ,fg)))
-     `(eglot-parameter-hint-face             ((t :foreground ,teal)))
-     `(eglot-type-hint-face                  ((t :foreground ,green)))
+     `(lspmux-client-highlight-face  ((t :inherit lazy-highlight)))
+     `(lspmux-client-inlay-hint-face ((t :foreground ,green-dark :slant italic)))
+     `(lspmux-async-bar              ((t :background ,bright)))
   
      `(eldoc-box-border ((t :inherit border)))
      `(eldoc-box-body   ((t :inherit tooltip)))

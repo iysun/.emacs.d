@@ -15,7 +15,7 @@
 
 | 操作 | GUI 耗时 | 处置 |
 |------|---------|------|
-| **centaur-tabs（require + 全局 mode）** | **~2.2s** | **已移除**：换内置 `tab-line`（项目分组 + 过滤 `*eglot` 辅助 buffer），见 `user-lisp/tab-line/init-tab-line.el` |
+| **centaur-tabs（require + 全局 mode）** | **~2.2s** | **已移除**：换内置 `tab-line`（项目分组 + 过滤 lspmux 服务端 buffer），见 `user-lisp/tab-line/init-tab-line.el` |
 | `require evil` | 0.53s | 必需 |
 | `package-initialize` | 0.41s | 已被 `package-quickstart` + `package-activate-all` 取代 |
 | `require nerd-icons` | 0.36s | 仍用于 corfu/dired/completion（modeline/tabs 不再用） |

@@ -47,13 +47,13 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
              (popper-popup-p buf)))))
 
 (defun iys/tab-line-filter (buffers)
-  "Filter out Eglot buffers / popper 弹窗 / dashboard buffer from tab-line."
+  "Filter out LSP 服务端 buffer（`lspmux' 的进程 / events / stderr）/ popper 弹窗 / dashboard buffer from tab-line."
   (let (result)
     (dolist (buf buffers (nreverse result))
       (let ((name (buffer-name buf)))
         (unless (or (and name
                           (let ((case-fold-search t))
-                            (string-match-p "\\`\\s-*\\*eglot" name)))
+                            (string-match-p "\\`\\s-*\\*?lspmux\\[" name)))
                     (iys/tab-line--popup-buffer-p buf))
           (push buf result))))))
 
