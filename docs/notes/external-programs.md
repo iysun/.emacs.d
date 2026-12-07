@@ -1,6 +1,6 @@
 # 本机第三方程序
 
-Emacs 会调用 PATH（少数看固定路径）上的一批外部程序。缺了往往**静默降级**（功能不加载、eglot 换回退、命令报找不到），启动时**不会**检查。
+Emacs 会调用 PATH（少数看固定路径）上的一批外部程序。缺了往往**静默降级**（功能不加载、LSP 退回 ctags/xref、命令报找不到），启动时**不会**检查。
 
 权威清单在 `user-lisp/init-externals.el` 的 `iys/external-programs`。换机器或怀疑 PATH：
 
@@ -36,7 +36,7 @@ M-x iys/check-external-programs
 
 | 程序 | 语言 |
 |------|------|
-| `lspmux` | eglot 唯一入口；按 languageId 拉起下面的上游 |
+| `lspmux` | LSP 唯一入口；按 languageId 拉起下面的上游 |
 | `vscode-html-language-server` | HTML（lspmux 上游） |
 | `vscode-css-language-server` | CSS，以及 HTML 里的 `<style>` |
 | `typescript-language-server` | JS/TS/TSX，以及 HTML 里的 `<script>` |
@@ -46,7 +46,7 @@ M-x iys/check-external-programs
 | `jdtls` | 该机器的 lspmux 用户配置把 Java 指到它时才要。没配则 Java 走 ctags |
 | `rust-analyzer` | Rust |
 
-eglot 只连 `lspmux`。打开某种语言时 mux 才拉对应上游；上游仍要在 PATH 上（mux 按 argv 拉子进程，不负责安装）。
+Emacs 只连 `lspmux`。打开某种语言时 mux 才拉对应上游；上游仍要在 PATH 上（mux 按 argv 拉子进程，不负责安装）。
 
 `lspmux` 源码钉在本仓 `vendor/lspmux`（submodule）。装二进制：
 

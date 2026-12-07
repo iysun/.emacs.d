@@ -1,7 +1,7 @@
 # .emacs.d
 
 个人 Emacs 配置（Emacs Lisp），模块化；Windows 与 Linux 都在用，macOS 分支未经验证。
-以 evil 为核心，配 vertico/consult 补全栈、lspmux 的补全菜单、eglot、内置 VC、自维护主题等。
+以 evil 为核心，配 vertico/consult 补全栈、lspmux（Emacs 侧 `lspmux-client` + 异步补全菜单）、内置 VC、自维护主题等。
 
 ## 结构
 
@@ -14,7 +14,8 @@
   `user-lisp/gcmh/` 同理内联了 `gcmh`。
 - **`user-lisp/eshell-syntax-highlighting/`**：vendored 的 eshell 语法高亮，带 `executable-find`
   缓存补丁；不再从 ELPA 安装。
-- **`vendor/lspmux`**：eglot 依赖的 lspmux 源码（git submodule）。克隆要带 `--recurse-submodules`，
+- **`vendor/lspmux`**：lspmux 源码（git submodule）。Emacs 侧 `lspmux-client` / `lspmux-async`
+  也从这里 `load`，不依赖 eglot。克隆要带 `--recurse-submodules`，
   再 `cargo install --path vendor/lspmux --bin lspmux`。
 
 ```sh

@@ -93,15 +93,15 @@ foreach ($n in "emacs","emacsclient","emacsclientw","etags","ctags") {
 
 ## 换到 Emacs 31 之后连带变了什么
 
-- **elpa 里的 `project`/`jsonrpc`/`flymake`/`eglot`/`compat` 会被跳过**：Emacs 31 都内置且版本 ≥
-  elpa 副本，package.el 主动跳过 elpa 那份改用内置的。实测 5 个 `require` 全部正常。
+- **elpa 里与内置同名的包（`project`/`jsonrpc`/`flymake`/`compat`）会被跳过**：Emacs 31 都内置且版本 ≥
+  elpa 副本，package.el 主动跳过 elpa 那份改用内置的。实测这些 `require` 全部正常。
 - **Emacs 31 会对缺 `lexical-binding` cookie 的文件告警**（30 只在字节编译期告警，31 提前到
   `load` 时）。`custom.el`（Customize 自动生成、已 gitignore）补了首行
   cookie；`custom.el` 那行实测过 `custom-save-all` 重写时不会被冲掉。
   换机器时 `custom.el` 是重新生成的，需要再补一次。
 - **配置侧唯一的实质改动在 `user-lisp/init-lsp.el` 的 tree-sitter 路由**：`treesit-enabled-modes`
-  必须用 `setopt`（`setq` 静默失效，会导致 ts-mode 和 eglot 全部不生效），且列白名单而非写 `t`。
-  原委见 [lsp-eglot-tuning.md](lsp-eglot-tuning.md)。
+  必须用 `setopt`（`setq` 静默失效，会导致 ts-mode 与 `lspmux-client-ensure` 全部不生效），且列白名单而非写 `t`。
+  原委见 [lsp-tuning.md](lsp-tuning.md)。
 - **两条新默认值配置里没覆盖，先用着**：`split-window-preferred-direction` 默认 `longest`
   （宽屏下 `display-buffer` 改为左右分屏；不适应就设 `'vertical`）、终端下
   `xterm-mouse-mode` 默认开启（只影响 TTY）。

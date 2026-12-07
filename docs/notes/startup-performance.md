@@ -15,7 +15,7 @@
 
 | 操作 | GUI 耗时 | 处置 |
 |------|---------|------|
-| **centaur-tabs（require + 全局 mode）** | **~2.2s** | **已移除**：换内置 `tab-line`（项目分组 + 过滤 eglot buffer），见 `user-lisp/tab-line/init-tab-line.el` |
+| **centaur-tabs（require + 全局 mode）** | **~2.2s** | **已移除**：换内置 `tab-line`（项目分组 + 过滤 `*eglot` 辅助 buffer），见 `user-lisp/tab-line/init-tab-line.el` |
 | `require evil` | 0.53s | 必需 |
 | `package-initialize` | 0.41s | 已被 `package-quickstart` + `package-activate-all` 取代 |
 | `require nerd-icons` | 0.36s | 仍用于 corfu/dired/completion（modeline/tabs 不再用） |
@@ -35,7 +35,7 @@
 | 项 | 开销 | 处置 |
 |----|------|------|
 | ~~dired 四件套（quick-sort/git-info/rsync/subtree）~~ | ~1.6s | **2026-07-28 已移除**：参照 zdn/.emacs.d 改成纯内置 dired/dired-aux/dired-x 实现（`user-lisp/init-dired.el`），四个包全砍 |
-| `eglot` 裸 require | ~1.1s | 删除 eager require；靠 `*-ts-mode-hook` 上的 `eglot-ensure` 按需加载 |
+| `eglot` 裸 require | ~1.1s | 删除 eager require，改按需加载；2026-12-05 起整条链路换成 `lspmux-client`，由 `*-ts-mode-hook` 上的 `lspmux-client-ensure` 懒连接 |
 | dashboard 首屏 | ~0.3s + 渲染 | **已移除**（仓库不再依赖 dashboard；`early-init.el` 开 `inhibit-startup-screen`） |
 | `exec-path-from-shell` 裸 require | 小 | 删除（`-initialize` 本就注释，空载） |
 | `evil-collection-init`（无参） | ~0.18s | **保持**——现代版按 mode 延迟，并不慢（曾被误判为大头） |
@@ -82,7 +82,7 @@ package.el 会自动重建（`package--quickstart-maybe-refresh`），手工改 
 
 ## 权衡与验证
 
-- 代价：首次打开 dired / 首个代码文件会各多付一次对应加载（dired 包 / eglot）——属预期。
+- 代价：首次打开 dired / 首个代码文件会各多付一次对应加载（dired 包 / LSP 客户端）——属预期。
 - 验证：按 [.agent/run.md](../../.agent/run.md) 批处理加载确认 `EXIT=0`；`emacs` 启动后
   `M-x emacs-init-time` 看实际耗时；`python scripts/bench-startup.py -n 6` 复测 min/中位数。
-- 确认 dired 键位（S/I/TAB/C-c C-r）、`.go`/`.c` 文件 eglot 正常起、主题/modeline 正常、无启动首屏。
+- 确认 dired 键位（S/I/TAB/C-c C-r）、`.go`/`.c` 文件 `lspmux-client` 能连上、主题/modeline 正常、无启动首屏。
