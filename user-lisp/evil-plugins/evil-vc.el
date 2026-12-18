@@ -184,6 +184,18 @@ With prefix ARG, restrict to the current file instead."
     (kbd "gr")        'revert-buffer)
 
   (evil-set-initial-state 'iys/gix-graph-mode 'normal)
+  (evil-set-initial-state 'iys/gix-blame-buffer-mode 'normal)
+  (evil-define-key 'normal iys/gix-blame-buffer-mode-map
+    (kbd "RET") #'iys/gix-blame-show-commit
+    "i" #'iys/gix-blame-show-commit
+    "d" #'iys/gix-blame-vc-diff
+    "=" #'iys/gix-blame-vc-diff
+    "l" #'iys/gix-blame-vc-log
+    "a" #'iys/gix-blame-vc-annotate
+    "b" #'iys/gix-blame-vc-annotate
+    "f" #'iys/gix-blame-vc-file-at-rev
+    "g" #'iys/gix-blame-refresh
+    "q" #'iys/gix-blame-quit)
   (evil-define-key 'normal iys/gix-graph-mode-map
     "d" #'iys/gix-graph-diff
     "=" #'iys/gix-graph-diff
