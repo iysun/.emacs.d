@@ -61,7 +61,7 @@
 | `scripts/bench-startup.py` | 跨平台测速脚本：采集机器信息 + 真实 GUI 启动耗时，输出/追加基准块 |
 | `scripts/make-shortcuts.py` | Windows：在开始菜单建 Emacs 快捷方式（指向 `runemacs.exe`）。需 `pip install pywin32` |
 | `user-lisp/init-externals.el` | 本配置依赖的外部程序清单（`iys/external-programs`）+ 手动检测 `iys/check-external-programs`。**不在启动时自动检查** |
-| `vendor/gix-diff` | vendored Rust 动态模块（gix + similar，`src/lib.rs`、`gix-diff-ui.el`、预编译 `gix-diff.<suffix>`，重编/用法见其 `README.md`）。git gutter：`init-gix-diff.el` 只对本地 git 仓库里的文件按需开 `gix-diff-mode`，GUI 用 fringe 位图，`-nw` 用 margin 字符 `+` `-` `!`；基线是 index（可设 `gix-diff-revision`），0.25s idle 去抖。升级 Emacs 或换平台需重编 DLL |
+| `vendor/gix-diff` | vendored Rust 动态模块（gix + similar，`src/lib.rs`、`gix-diff-ui.el`，动态模块产物 `gix-diff.<suffix>` 各平台本地编译且已 gitignore，编译/用法见其 `README.md`）。git gutter：`init-gix-diff.el` 只对本地 git 仓库里的文件按需开 `gix-diff-mode`，GUI 用 fringe 位图，`-nw` 用 margin 字符 `+` `-` `!`；基线是 index（可设 `gix-diff-revision`），0.25s idle 去抖。升级 Emacs 或换平台需重编动态模块 |
 | `vendor/lspmux` | **git submodule**（`iysun/lspmux`，跟 `main`）。不装 eglot：Emacs 侧 `lspmux-client.el` / `lspmux-async.el` 与 Rust 端同源，`init-lsp.el` 直接从这份 submodule `load`。不放 `user-lisp/`，避免 Rust 树被字节编译。异步菜单是仓里的 `emacs/lspmux-async.el`，由 `init-lsp.el` 从这份 submodule 加载。新机器 `git clone --recurse-submodules`，再 `cargo install --path vendor/lspmux --bin lspmux`。日常开发仍在 `~/work/projects/lspmux`，推送后在本仓 `git submodule update --remote vendor/lspmux` 再装一遍 |
 
 当前启用的模块（见 `init.el` 末尾）：`init-base` `init-externals` `init-ui` `init-notify` `init-parens` `init-bars` `init-window`

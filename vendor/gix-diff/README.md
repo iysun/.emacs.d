@@ -4,8 +4,8 @@
 取 index/HEAD 的 blob，再用 [similar](https://github.com/mitsuhiko/similar) 算行级 diff，
 返回 JSON hunk 数组；`gix-diff-ui.el` 用 overlay + fringe 位图（GUI）/ margin 字符（`-nw`）画标记。
 
-目前仅构建 Windows x86_64 UCRT64（与仓库自编 Emacs 31 匹配）的 `gix-diff.dll`，并直接放在本目录。
-其它平台 / 升级 Emacs 后需重编（改 `src/lib.rs` 同样要重编）：模块绑定当前 Emacs 的 module ABI。
+各平台的动态模块产物（`gix-diff.dll` / `gix-diff.so`）本地编译、不入库（见下文）。
+升级 Emacs 或换平台后需重编（改 `src/lib.rs` 同样要重编）：模块绑定当前 Emacs 的 module ABI。
 
 ## 文件
 
@@ -14,10 +14,11 @@
 | `src/lib.rs` | 模块入口，导出 `gix-diff-hunks (FILE TEXT &optional REV)` |
 | `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（仅 revision/index/sha1）、`similar 3.3` |
 | `gix-diff-ui.el` | `gix-diff-mode` minor mode（idle 去抖、overlay 渲染） |
-| `gix-diff.dll` | 预编译 release 产物；**文件名必须与 feature `gix-diff` 同名** |
+| `gix-diff.dll` | Windows 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
+| `gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `target/` | cargo 构建目录（已 gitignore） |
 
-## 重编（Windows / MSYS2 UCRT64）
+## 编译（Windows / MSYS2 UCRT64）
 
 需要 Rust 的 `x86_64-pc-windows-gnu` target 和 MSYS2 的 `ucrt64\bin`（提供 `x86_64-w64-mingw32-gcc.exe`）：
 
@@ -33,6 +34,18 @@ crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`
 
 可选用 `strip.exe` 去符号表减小体积，但之后必须重新用 Emacs `(require 'gix-diff)` 验证能加载。
 
+## 编译（Linux）
+
+在仓库的 `vendor/gix-diff` 目录执行：
+
+```sh
+cargo build --release
+cp target/release/libgix_diff.so gix-diff.so
+```
+
+`gix-diff.so` 已 gitignore，每台 Linux 机器各编一份；升级 Emacs 后需重编并重新用
+`(require 'gix-diff)` 验证能加载。crates.io 直连不稳时设 `HTTP_PROXY`/`HTTPS_PROXY`。
+
 ## 行为与限制
 
 - `REV=nil` 对比 index（`gix-diff-revision` 可设为 `"HEAD"` 等修订）；blob 与 buffer 文本都先把 CRLF 归一为 LF 再 diff，不受 `core.autocrlf` 影响。
@@ -44,5 +57,5 @@ crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`
 
 ## 接入
 
-`user-lisp/init-gix-diff.el` 在本目录存在 `gix-diff.dll` 时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
+`user-lisp/init-gix-diff.el` 在本目录存在当前平台的模块（`gix-diff.dll` / `gix-diff.so`）时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
 只对位于 git 仓库（`locate-dominating-file … ".git"`）内的本地文件启用；手动开关：`M-x gix-diff-mode` / `(gix-diff-mode -1)`。

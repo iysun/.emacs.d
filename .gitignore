@@ -11,6 +11,8 @@
 /eln-cache
 /straight/
 /vendor/gix-diff/target/
+/vendor/gix-diff/*.dll
+/vendor/gix-diff/*.so
 **/*.elc
 **/__pycache__/
 
