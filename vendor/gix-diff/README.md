@@ -53,6 +53,7 @@ cp target/release/libgix_diff.so gix-diff.so
 - 只读 index/对象库，不起 git 进程；10000 行约 2.4ms/次（含 Elisp 传参与 JSON 解析），git CLI 对照约 62ms/次。
 - 只导出异步接口：`gix-diff-{hunks,blame,status}-async` 把任务放到独立 OS 线程（`std::thread`），立即返回请求 id，由 `gix-diff-poll` 返回 `"0"`（进行中）/`"1"+结果`/`"2"+错误`，`gix-diff-cancel` 丢弃结果。Elisp 侧 `init-gix-diff.el` 的 `iys/gix-diff--call-async` 用定时器轮询并回调。
 - `gix-diff-mode` 的刷新在 worker 线程计算，主线程只渲染 overlay；`after-change-functions` + 0.25s idle timer 去抖，新请求会取消旧请求。只保留 gutter（hunks）、blame、status 三个能力，log/graph/hunk 预览已移除。
+- `gix-diff-marker-width` 控制 GUI fringe 标记宽度（默认 3px，纯前景竖条；TTY margin 仍用字符）。
 - 未跟踪 / 非仓库文件会让模块抛 `rust-error`，包装捕获后只清空 overlay（`gix-diff--last-error` 留错误文本）。
 - 未处理重命名；删除在文件末尾时标记钉在最后一行。
 - 与 diff-hl 一样，overlay 数量很大时渲染成本仍在 Emacs redisplay 侧。

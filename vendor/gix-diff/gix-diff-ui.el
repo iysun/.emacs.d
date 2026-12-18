@@ -32,6 +32,10 @@ nil means the index; a string like \"HEAD\" compares against that revision."
   "Which side to put indicators on."
   :type '(choice (const left) (const right)))
 
+(defcustom gix-diff-marker-width 3
+  "Width in pixels of diff markers in the fringe."
+  :type 'natnum)
+
 (defcustom gix-diff-margin-symbols
   '((insert . "+") (delete . "-") (change . "!"))
   "Characters used in the margin on text terminals."
@@ -69,7 +73,27 @@ nil means the index; a string like \"HEAD\" compares against that revision."
   '((default :inherit gix-diff-change))
   "Face for the change indicator in the margin.")
 
+(defface gix-diff-fringe-insert
+  '((default :foreground "green4"))
+  "Foreground-only face for insert fringe markers.")
+
+(defface gix-diff-fringe-delete
+  '((default :foreground "red3"))
+  "Foreground-only face for delete fringe markers.")
+
+(defface gix-diff-fringe-change
+  '((default :foreground "blue3")
+    (((class color) (min-colors 88) (background dark))
+     :foreground "#c6c6ff"))
+  "Foreground-only face for change fringe markers.")
+
+(defconst gix-diff--fringe-faces
+  '((insert . gix-diff-fringe-insert)
+    (delete . gix-diff-fringe-delete)
+    (change . gix-diff-fringe-change)))
+
 (defvar gix-diff--spec-cache (make-hash-table :test 'equal))
+(defvar gix-diff--bitmap-width nil)
 
 (defun gix-diff--define-bitmaps ()
   "Define fringe bitmaps from the current frame metrics."
@@ -89,46 +113,29 @@ nil means the index; a string like \"HEAD\" compares against that revision."
                      8)
                  16))
          (w (if (zerop w) 8 w))
-         (middle (make-vector h (expt 2 (1- w))))
-         (ones (1- (expt 2 w)))
-         (top (copy-sequence middle))
-         (bottom (copy-sequence middle))
-         (single (copy-sequence middle)))
-    (aset top 0 ones)
-    (aset bottom (1- h) ones)
-    (aset single 0 ones)
-    (aset single (1- h) ones)
-    (define-fringe-bitmap 'gix-diff-bmp-top top h w 'top)
-    (define-fringe-bitmap 'gix-diff-bmp-middle middle h w 'center)
-    (define-fringe-bitmap 'gix-diff-bmp-bottom bottom h w 'bottom)
-    (define-fringe-bitmap 'gix-diff-bmp-single single h w 'top)
-    (define-fringe-bitmap 'gix-diff-bmp-empty [0] 1 1 'center)
-    (let* ((w2 (* (/ w 2) 2))
-           (w2 (if (zerop w2) 2 w2))
-           (delete-row (- (expt 2 (1- w2)) 2))
-           (middle-pos (1- (/ w2 2)))
-           (middle-bit (expt 2 middle-pos))
-           (insert-bmp (make-vector w2 (* 3 middle-bit))))
-      (define-fringe-bitmap 'gix-diff-bmp-delete (make-vector 2 delete-row) w2 w2)
-      (aset insert-bmp 0 0)
-      (aset insert-bmp middle-pos delete-row)
-      (aset insert-bmp (1+ middle-pos) delete-row)
-      (aset insert-bmp (1- w2) 0)
-      (define-fringe-bitmap 'gix-diff-bmp-insert insert-bmp w2 w2))))
+         (bw (max 1 (min gix-diff-marker-width w)))
+         (offset (/ (- w bw) 2))
+         (row (logand (1- (ash 1 w)) (ash (1- (ash 1 bw)) offset)))
+         (bar (make-vector h row)))
+    (setq gix-diff--bitmap-width gix-diff-marker-width)
+    (define-fringe-bitmap 'gix-diff-bmp-bar bar h w 'center)
+    (define-fringe-bitmap 'gix-diff-bmp-empty [0] 1 1 'center)))
 
 (defun gix-diff--ensure-bitmaps ()
   (when (window-system)
-    (unless (fringe-bitmap-p 'gix-diff-bmp-empty)
+    (unless (and (fringe-bitmap-p 'gix-diff-bmp-empty)
+                 (equal gix-diff--bitmap-width gix-diff-marker-width))
       (gix-diff--define-bitmaps))))
 
-(defun gix-diff--fringe-spec (type shape)
-  (let ((key (list 'fringe type shape gix-diff-side)))
+(defun gix-diff--fringe-spec (type)
+  (let ((key (list 'fringe type gix-diff-side)))
     (or (gethash key gix-diff--spec-cache)
         (puthash key
                  (propertize " " 'display
                              `((,(intern (format "%s-fringe" gix-diff-side))
-                                ,(intern (format "gix-diff-bmp-%s" shape))
-                                ,(intern (format "gix-diff-%s" type)))))
+                                gix-diff-bmp-bar
+                                ,(or (cdr (assq type gix-diff--fringe-faces))
+                                     'gix-diff-fringe-change))))
                  gix-diff--spec-cache))))
 
 (defun gix-diff--margin-spec (type)
@@ -168,7 +175,7 @@ nil means the index; a string like \"HEAD\" compares against that revision."
       (when (overlay-get o 'gix-diff)
         (delete-overlay o)))))
 
-(defun gix-diff--put-line (line type shape)
+(defun gix-diff--put-line (line type)
   (save-excursion
     (save-restriction
       (widen)
@@ -178,7 +185,7 @@ nil means the index; a string like \"HEAD\" compares against that revision."
         (overlay-put ovl 'gix-diff t)
         (overlay-put ovl 'gix-diff-type type)
         (if (display-graphic-p)
-            (overlay-put ovl 'before-string (gix-diff--fringe-spec type shape))
+            (overlay-put ovl 'before-string (gix-diff--fringe-spec type))
           (gix-diff--ensure-margin-visible)
           (overlay-put ovl 'before-string (gix-diff--margin-spec type)))))))
 
@@ -196,11 +203,7 @@ nil means the index; a string like \"HEAD\" compares against that revision."
            (first (max 1 new-start))
            (len (if (eq type 'delete) 1 new-lines)))
       (dotimes (i len)
-        (let ((shape (cond ((= len 1) 'single)
-                           ((= i 0) 'top)
-                           ((= i (1- len)) 'bottom)
-                           (t 'middle))))
-          (gix-diff--put-line (+ first i) type shape))))))
+        (gix-diff--put-line (+ first i) type)))))
 
 (defvar-local gix-diff--request-id nil)
 
