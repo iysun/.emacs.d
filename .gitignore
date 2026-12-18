@@ -10,6 +10,7 @@
 /elpa
 /eln-cache
 /straight/
+/vendor/gix-diff/target/
 **/*.elc
 **/__pycache__/
 

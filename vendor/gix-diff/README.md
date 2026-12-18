@@ -1,0 +1,48 @@
+# gix-diff
+
+给 Emacs 做 git gutter 的小型动态模块：Rust 侧用 [gix](https://github.com/GitoxideLabs/gitoxide)
+取 index/HEAD 的 blob，再用 [similar](https://github.com/mitsuhiko/similar) 算行级 diff，
+返回 JSON hunk 数组；`gix-diff-ui.el` 用 overlay + fringe 位图（GUI）/ margin 字符（`-nw`）画标记。
+
+目前仅构建 Windows x86_64 UCRT64（与仓库自编 Emacs 31 匹配）的 `gix-diff.dll`，并直接放在本目录。
+其它平台 / 升级 Emacs 后需重编（改 `src/lib.rs` 同样要重编）：模块绑定当前 Emacs 的 module ABI。
+
+## 文件
+
+| 文件 | 说明 |
+| --- | --- |
+| `src/lib.rs` | 模块入口，导出 `gix-diff-hunks (FILE TEXT &optional REV)` |
+| `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（仅 revision/index/sha1）、`similar 3.3` |
+| `gix-diff-ui.el` | `gix-diff-mode` minor mode（idle 去抖、overlay 渲染） |
+| `gix-diff.dll` | 预编译 release 产物；**文件名必须与 feature `gix-diff` 同名** |
+| `target/` | cargo 构建目录（已 gitignore） |
+
+## 重编（Windows / MSYS2 UCRT64）
+
+需要 Rust 的 `x86_64-pc-windows-gnu` target 和 MSYS2 的 `ucrt64\bin`（提供 `x86_64-w64-mingw32-gcc.exe`）：
+
+```powershell
+$msys = "$(scoop prefix msys2)\current\ucrt64\bin"   # 本机 2026-12 的 current 缺 gcc，可用同目录下 2026-09-27\ucrt64\bin
+$env:PATH = "$msys;$env:PATH"
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = 'x86_64-w64-mingw32-gcc.exe'
+cargo build --release --target x86_64-pc-windows-gnu
+Copy-Item target\x86_64-pc-windows-gnu\release\gix_diff.dll gix-diff.dll -Force
+```
+
+crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`。
+
+可选用 `strip.exe` 去符号表减小体积，但之后必须重新用 Emacs `(require 'gix-diff)` 验证能加载。
+
+## 行为与限制
+
+- `REV=nil` 对比 index（`gix-diff-revision` 可设为 `"HEAD"` 等修订）；blob 与 buffer 文本都先把 CRLF 归一为 LF 再 diff，不受 `core.autocrlf` 影响。
+- 只读 index/对象库，不起 git 进程；10000 行约 2.4ms/次（含 Elisp 传参与 JSON 解析），git CLI 对照约 62ms/次。
+- 模块调用在主线程同步执行，`gix-diff-mode` 靠 `after-change-functions` + 0.25s idle timer 去抖。
+- 未跟踪 / 非仓库文件会让模块抛 `rust-error`，包装捕获后只清空 overlay（`gix-diff--last-error` 留错误文本）。
+- 未处理重命名；删除在文件末尾时标记钉在最后一行。
+- 与 diff-hl 一样，overlay 数量很大时渲染成本仍在 Emacs redisplay 侧。
+
+## 接入
+
+`user-lisp/init-gix-diff.el` 在本目录存在 `gix-diff.dll` 时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
+只对位于 git 仓库（`locate-dominating-file … ".git"`）内的本地文件启用；手动开关：`M-x gix-diff-mode` / `(gix-diff-mode -1)`。

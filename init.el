@@ -72,6 +72,7 @@
 (require 'init-completion)
 (require 'init-dired)
 (require 'init-git)
+(require 'init-gix-diff)
 (require 'init-term)
 (require 'init-project)
 (require 'mc-evil)
