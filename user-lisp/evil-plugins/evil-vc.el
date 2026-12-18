@@ -185,7 +185,6 @@ With prefix ARG, restrict to the current file instead."
     (kbd "[[")        'log-view-msg-prev
     (kbd "gr")        'revert-buffer)
 
-  (evil-set-initial-state 'iys/gix-graph-mode 'normal)
   (evil-set-initial-state 'iys/gix-blame-buffer-mode 'normal)
   (evil-define-key 'normal iys/gix-blame-buffer-mode-map
     (kbd "RET") #'iys/gix-blame-show-commit
@@ -198,11 +197,6 @@ With prefix ARG, restrict to the current file instead."
     "f" #'iys/gix-blame-vc-file-at-rev
     "g" #'iys/gix-blame-refresh
     "q" #'iys/gix-blame-quit)
-  (evil-define-key 'normal iys/gix-graph-mode-map
-    "d" #'iys/gix-graph-diff
-    "=" #'iys/gix-graph-diff
-    "l" #'iys/gix-graph-log
-    "w" #'iys/gix-graph-copy-id)
 
   (evil-define-key nil log-edit-mode-map
     [remap evil-save-and-close]          #'log-edit-done

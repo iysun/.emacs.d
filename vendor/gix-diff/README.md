@@ -1,8 +1,9 @@
 # gix-diff
 
-给 Emacs 做 git gutter 的小型动态模块：Rust 侧用 [gix](https://github.com/GitoxideLabs/gitoxide)
-取 index/HEAD 的 blob，再用 [similar](https://github.com/mitsuhiko/similar) 算行级 diff，
-返回 JSON hunk 数组；`gix-diff-ui.el` 用 overlay + fringe 位图（GUI）/ margin 字符（`-nw`）画标记。
+给 Emacs 做 git gutter / status / blame 的小型动态模块：Rust 侧用
+[gix](https://github.com/GitoxideLabs/gitoxide) 读取 index/HEAD 与对象库，再用
+[similar](https://github.com/mitsuhiko/similar) 算行级 diff；`gix-diff-ui.el` 用 overlay +
+fringe 位图（GUI）/ margin 字符（`-nw`）画 gutter 标记。
 
 各平台的动态模块产物（`gix-diff.dll` / `gix-diff.so`）本地编译、不入库（见下文）。
 升级 Emacs 或换平台后需重编（改 `src/lib.rs` 同样要重编）：模块绑定当前 Emacs 的 module ABI。
@@ -11,9 +12,9 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `src/lib.rs` | 模块入口，导出 `gix-diff-{hunks,patch,blame,status,log,graph}` 及其 `-async` 版本，另有 `gix-diff-poll` / `gix-diff-cancel` 管理后台请求 |
+| `src/lib.rs` | 模块入口，导出 `gix-diff-{hunks,blame,status}-async`，另有 `gix-diff-poll` / `gix-diff-cancel` 管理后台请求 |
 | `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（features `revision/index/sha1/blame/status`）、`similar 3.3` |
-| `gix-diff-ui.el` | `gix-diff-mode`（gutter fringe/margin 渲染、idle 去抖、hunk 导航/预览命令，不绑快捷键）；blame/status/log 的 Elisp 分别在 `user-lisp/init-gix-{blame,status,log}.el` |
+| `gix-diff-ui.el` | `gix-diff-mode`（gutter fringe/margin 渲染、idle 去抖）；blame/status 的 Elisp 分别在 `user-lisp/init-gix-{blame,status}.el` |
 | `gix-diff.dll` | Windows 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `target/` | cargo 构建目录（已 gitignore） |
@@ -50,13 +51,12 @@ cp target/release/libgix_diff.so gix-diff.so
 
 - `REV=nil` 对比 index（`gix-diff-revision` 可设为 `"HEAD"` 等修订）；blob 与 buffer 文本都先把 CRLF 归一为 LF 再 diff，不受 `core.autocrlf` 影响。
 - 只读 index/对象库，不起 git 进程；10000 行约 2.4ms/次（含 Elisp 传参与 JSON 解析），git CLI 对照约 62ms/次。
-- 同步导出 `gix-diff-*` 仍在调用线程直接执行；`gix-diff-*-async` 把任务放到独立 OS 线程（`std::thread`），立即返回请求 id，由 `gix-diff-poll` 返回 `"0"`（进行中）/`"1"+结果`/`"2"+错误`，`gix-diff-cancel` 丢弃结果。Elisp 侧 `init-gix-diff.el` 的 `iys/gix-diff--call-async` 用定时器轮询并回调。
-- `gix-diff-mode` 的刷新在 worker 线程计算，主线程只渲染 overlay；`after-change-functions` + 0.25s idle timer 去抖，新请求会取消旧请求。
+- 只导出异步接口：`gix-diff-{hunks,blame,status}-async` 把任务放到独立 OS 线程（`std::thread`），立即返回请求 id，由 `gix-diff-poll` 返回 `"0"`（进行中）/`"1"+结果`/`"2"+错误`，`gix-diff-cancel` 丢弃结果。Elisp 侧 `init-gix-diff.el` 的 `iys/gix-diff--call-async` 用定时器轮询并回调。
+- `gix-diff-mode` 的刷新在 worker 线程计算，主线程只渲染 overlay；`after-change-functions` + 0.25s idle timer 去抖，新请求会取消旧请求。只保留 gutter（hunks）、blame、status 三个能力，log/graph/hunk 预览已移除。
 - 未跟踪 / 非仓库文件会让模块抛 `rust-error`，包装捕获后只清空 overlay（`gix-diff--last-error` 留错误文本）。
 - 未处理重命名；删除在文件末尾时标记钉在最后一行。
 - 与 diff-hl 一样，overlay 数量很大时渲染成本仍在 Emacs redisplay 侧。
 - `gix-diff-blame` 走 gix blame；shallow 仓库按 `.git/shallow` 边界截断历史，避免回溯到缺失的父提交。
-- `gix-diff-graph` 是 Unicode 文本 graph 试验实现，布局以可读为先，不保证与 `git log --graph` 逐列一致。
 
 ## 接入
 

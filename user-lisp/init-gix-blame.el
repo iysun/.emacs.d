@@ -51,7 +51,8 @@
 (defun iys/gix-blame--available-p ()
   (and (iys/gix-diff--available-p)
        (condition-case nil (require 'gix-diff nil t) (error nil))
-       (fboundp 'gix-diff-blame)))
+       (fboundp 'gix-diff-blame-async)
+       (fboundp 'gix-diff-poll)))
 
 (defun iys/gix-blame--format-time (seconds)
   (if (or (not (numberp seconds)) (<= seconds 0))

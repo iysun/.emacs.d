@@ -10,8 +10,6 @@
 
 (require 'diff-mode)
 (require 'gix-diff)
-(require 'seq)
-(require 'subr-x)
 
 (defvar text-scale-mode-step)
 (defvar gix-diff-mode)
@@ -204,160 +202,21 @@ nil means the index; a string like \"HEAD\" compares against that revision."
                            (t 'middle))))
           (gix-diff--put-line (+ first i) type shape))))))
 
-(defvar-local gix-diff--hunks nil
-  "Last computed hunk alists for this buffer.")
-(defvar-local gix-diff--hunks-ready nil)
 (defvar-local gix-diff--request-id nil)
-(defvar-local gix-diff--after-refresh nil)
 
-(defun gix-diff--hunk-first-line (hunk)
-  (max 1 (or (alist-get 'new_start hunk) 1)))
-
-(defun gix-diff--hunk-last-line (hunk)
-  (let* ((start (gix-diff--hunk-first-line hunk))
-         (new-lines (or (alist-get 'new_lines hunk) 0)))
-    (+ start (max 0 (1- (if (zerop new-lines) 1 new-lines))))))
-
-(defun gix-diff--goto-line (line)
-  (goto-char (point-min))
-  (forward-line (1- line)))
-
-(defun gix-diff--with-hunks (fn)
-  (if gix-diff--hunks-ready
-      (funcall fn)
-    (let ((buf (current-buffer)))
-      (gix-diff--refresh
-       (lambda ()
-         (when (buffer-live-p buf)
-           (with-current-buffer buf
-             (when gix-diff--hunks-ready
-               (funcall fn)))))))))
-
-;;;###autoload
-(defun gix-diff-next-hunk ()
-  "Go to the next changed hunk in the current buffer."
-  (interactive)
-  (unless gix-diff-mode
-    (user-error "gix-diff-mode is not enabled"))
-  (gix-diff--with-hunks
-   (lambda ()
-     (let* ((cur (line-number-at-pos))
-            (next (seq-find (lambda (h) (> (gix-diff--hunk-first-line h) cur))
-                            gix-diff--hunks)))
-       (if next
-           (gix-diff--goto-line (gix-diff--hunk-first-line next))
-         (message "No next hunk"))))))
-
-;;;###autoload
-(defun gix-diff-previous-hunk ()
-  "Go to the previous changed hunk in the current buffer."
-  (interactive)
-  (unless gix-diff-mode
-    (user-error "gix-diff-mode is not enabled"))
-  (gix-diff--with-hunks
-   (lambda ()
-     (let* ((cur (line-number-at-pos))
-            (prev (car (last (seq-filter
-                              (lambda (h) (< (gix-diff--hunk-first-line h) cur))
-                              gix-diff--hunks)))))
-       (if prev
-           (gix-diff--goto-line (gix-diff--hunk-first-line prev))
-         (message "No previous hunk"))))))
-
-(defun gix-diff--current-hunk ()
-  (let ((cur (line-number-at-pos)))
-    (or (seq-find (lambda (h)
-                    (and (<= (gix-diff--hunk-first-line h) cur)
-                         (<= cur (gix-diff--hunk-last-line h))))
-                  gix-diff--hunks)
-        (seq-find (lambda (h) (>= (gix-diff--hunk-first-line h) cur))
-                  gix-diff--hunks)
-        (car (last gix-diff--hunks)))))
-
-(defun gix-diff--hunk-header-covers-p (header line)
-  (when (string-match
-         "\\`@@ -[0-9,]+ \\+\\([0-9]+\\)\\(?:,\\([0-9]+\\)\\)? @@" header)
-    (let* ((start (string-to-number (match-string 1 header)))
-           (count (if (match-string 2 header)
-                      (string-to-number (match-string 2 header))
-                    1)))
-      (and (<= start line)
-           (<= line (+ start (max 0 (1- count))))))))
-
-(defun gix-diff--extract-hunk (patch line)
-  "Extract headers and the hunk of PATCH closest to LINE."
-  (let* ((lines (split-string patch "\n"))
-         (headers nil)
-         (hunks nil)
-         (cur nil))
-    (dolist (l lines)
-      (cond
-       ((string-prefix-p "@@ " l)
-        (when cur (push (nreverse cur) hunks))
-        (setq cur (list l)))
-       (cur (push l cur))
-       (t (push l headers))))
-    (when cur (push (nreverse cur) hunks))
-    (let* ((hunks (nreverse hunks))
-           (headers (nreverse headers))
-           (chosen (car hunks)))
-      (seq-doseq (h hunks)
-        (when (gix-diff--hunk-header-covers-p (car h) line)
-          (setq chosen h)))
-      (when chosen
-        (concat (string-join headers "\n") "\n"
-                (string-join chosen "\n") "\n")))))
-
-;;;###autoload
-(defun gix-diff-preview-hunk ()
-  "Preview the unified diff for the hunk at point."
-  (interactive)
-  (unless gix-diff-mode
-    (user-error "gix-diff-mode is not enabled"))
-  (gix-diff--with-hunks
-   (lambda ()
-     (let ((hunk (gix-diff--current-hunk)))
-       (if (not hunk)
-           (message "No hunk at point")
-         (let* ((file buffer-file-name)
-                (text (buffer-substring-no-properties (point-min) (point-max)))
-                (rev gix-diff-revision)
-                (first-line (gix-diff--hunk-first-line hunk)))
-           (iys/gix-diff--call-async
-            #'gix-diff-patch-async
-            (list file text rev)
-            (lambda (patch)
-              (let* ((diff (or (gix-diff--extract-hunk patch first-line)
-                               patch))
-                     (buf (get-buffer-create "*gix-diff-hunk*")))
-                (with-current-buffer buf
-                  (let ((inhibit-read-only t))
-                    (erase-buffer)
-                    (insert diff)
-                    (goto-char (point-min))
-                    (diff-mode)
-                    (setq buffer-read-only t))
-                  (display-line-numbers-mode -1))
-                (display-buffer buf '(display-buffer-below-selected))))
-            (lambda (msg)
-              (message "gix-diff-patch failed: %s" msg)))))))))
-
-(defun gix-diff--refresh (&optional callback)
+(defun gix-diff--refresh ()
   "Recompute the diff for the current buffer and redraw overlays."
   (interactive)
   (gix-diff--remove-overlays)
-  (setq gix-diff--hunks nil
-        gix-diff--hunks-ready nil
-        gix-diff--last-error nil)
-  (when callback
-    (push callback gix-diff--after-refresh))
+  (setq gix-diff--last-error nil)
   (iys/gix-diff--cancel gix-diff--request-id)
   (setq gix-diff--request-id nil)
   (when buffer-file-name
     (let* ((buf (current-buffer))
            (file buffer-file-name)
            (text (buffer-substring-no-properties (point-min) (point-max)))
-           (rev gix-diff-revision))
+           (rev gix-diff-revision)
+           (tick (buffer-chars-modified-tick)))
       (setq gix-diff--request-id
             (iys/gix-diff--call-async
              #'gix-diff-hunks-async
@@ -366,28 +225,22 @@ nil means the index; a string like \"HEAD\" compares against that revision."
                (when (buffer-live-p buf)
                  (with-current-buffer buf
                    (setq gix-diff--request-id nil)
-                   (condition-case err
-                       (let ((hunks (json-parse-string
-                                     json
-                                     :array-type 'list
-                                     :object-type 'alist)))
-                         (gix-diff--remove-overlays)
-                         (setq gix-diff--hunks hunks
-                               gix-diff--hunks-ready t)
-                         (when hunks (gix-diff--render hunks)))
-                     (error
-                      (setq gix-diff--last-error (error-message-string err))))
-                   (let ((callbacks (nreverse gix-diff--after-refresh)))
-                     (setq gix-diff--after-refresh nil)
-                     (dolist (cb callbacks) (funcall cb))))))
+                   (when (= tick (buffer-chars-modified-tick))
+                     (condition-case err
+                         (let ((hunks (json-parse-string
+                                       json
+                                       :array-type 'list
+                                       :object-type 'alist)))
+                           (gix-diff--remove-overlays)
+                           (when hunks (gix-diff--render hunks)))
+                       (error
+                        (setq gix-diff--last-error
+                              (error-message-string err))))))))
              (lambda (msg)
                (when (buffer-live-p buf)
                  (with-current-buffer buf
                    (setq gix-diff--request-id nil
-                         gix-diff--last-error msg)
-                   (let ((callbacks (nreverse gix-diff--after-refresh)))
-                     (setq gix-diff--after-refresh nil)
-                     (dolist (cb callbacks) (funcall cb)))))))))))
+                         gix-diff--last-error msg)))))))))
 
 (defvar-local gix-diff--timer nil)
 (put 'gix-diff--timer 'permanent-local t)

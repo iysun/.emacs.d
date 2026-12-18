@@ -14,7 +14,6 @@
       tabulated-list-mode Buffer-menu-mode package-menu-mode process-menu-mode
       proced-mode ibuffer-mode
       vc-dir-mode vc-annotate-mode diff-mode log-view-mode vc-git-log-view-mode
-      iys/gix-graph-mode
       log-edit-mode dired-mode
       eshell-mode comint-mode        ; comint 派生的 shell 等一并受益
       term-mode vterm-mode           ; 这两个的 keymap 没有父链，必须显式列
