@@ -77,6 +77,7 @@
 (require 'init-gix-blame)
 (require 'init-gix-status)
 (require 'init-gix-log)
+(require 'init-vc-dir)
 (require 'init-term)
 (require 'init-project)
 (require 'mc-evil)

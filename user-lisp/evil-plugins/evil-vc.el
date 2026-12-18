@@ -55,7 +55,9 @@ With prefix ARG, restrict to the current file instead."
     (kbd "TAB")       'vc-diff
     (kbd "<backtab>") 'vc-root-diff
     (kbd "R")         'vc-register
-    (kbd "s")         'vc-register          ; 暂存 / git add
+    (kbd "s")         'iys/vc-dir-stage     ; 暂存 / git add
+    (kbd "S")         'iys/vc-dir-unstage   ; 取消暂存
+    (kbd "l")         'vc-print-log
     (kbd "gu")        'vc-update
     (kbd "F")         'vc-update
     (kbd "p")         'vc-push
@@ -73,7 +75,7 @@ With prefix ARG, restrict to the current file instead."
     (kbd "(")         'vc-dir-hide-up-to-date
     (kbd "o")         'vc-dir-hide-up-to-date
     (kbd "X")         'vc-dir-kill-line
-    (kbd "S")         'vc-dir-search
+    (kbd "M-s s")     'vc-dir-search
     (kbd "Q")         'vc-dir-query-replace-regexp
     (kbd "M-s a C-s")   'vc-dir-isearch
     (kbd "M-s a M-C-s") 'vc-dir-isearch-regexp

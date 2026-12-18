@@ -4,7 +4,6 @@
   (setq log-edit-hook (remove 'log-edit-show-files log-edit-hook)))
 
 ;; ⚠ 别引入 diff-hl/flydiff：全局 idle timer 给每个改过的 buffer 起 git diff（Windows 贵），CRLF 警告还会误报 hunk
-(setq vc-dir-auto-hide-up-to-date 'revert)
 
 (defun iys/auto-smerge-mode ()
   (save-excursion
