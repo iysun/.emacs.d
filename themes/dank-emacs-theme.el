@@ -118,7 +118,6 @@
    `(default ((t (:background ,bg :foreground ,on-background))))
    `(cursor ((t (:background ,dank-cyan-bright))))
    `(highlight ((t (:background ,primary-container :foreground ,on-primary-container))))
-   `(hl-line ((t (:inherit nil :extend t :underline (:color ,outline-variant :position 0)))))
    `(region ((t (:background ,primary-container :foreground ,dank-cyan-bright :extend t))))
    `(secondary-selection ((t (:background ,secondary-container :foreground ,on-secondary-container :extend t))))
    `(isearch ((t (:background ,dank-yellow :foreground ,bg :weight bold))))
@@ -235,10 +234,6 @@
    ;; corfu
    `(corfu-default ((t (:background ,surface-container :foreground ,on-surface))))
    `(corfu-current ((t (:background ,primary-container :foreground ,dank-cyan-bright))))
-
-   ;; iys-notify：跟正文同一底，不要 surface-container 那种浮起灰块
-   `(iys-notify ((t (:background ,surface :foreground ,on-surface))))
-   `(iys-notify-border ((t (:foreground ,outline-variant))))
 
    ;; Which-key
    `(which-key-key-face ((t (:foreground ,dank-cyan :weight bold))))
