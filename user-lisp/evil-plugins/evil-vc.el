@@ -183,6 +183,13 @@ With prefix ARG, restrict to the current file instead."
     (kbd "[[")        'log-view-msg-prev
     (kbd "gr")        'revert-buffer)
 
+  (evil-set-initial-state 'iys/gix-graph-mode 'normal)
+  (evil-define-key 'normal iys/gix-graph-mode-map
+    "d" #'iys/gix-graph-diff
+    "=" #'iys/gix-graph-diff
+    "l" #'iys/gix-graph-log
+    "w" #'iys/gix-graph-copy-id)
+
   (evil-define-key nil log-edit-mode-map
     [remap evil-save-and-close]          #'log-edit-done
     [remap evil-save-modified-and-close] #'log-edit-done

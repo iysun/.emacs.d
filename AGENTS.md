@@ -49,6 +49,7 @@
 | `user-lisp/init-term.el` | 终端：eshell 全套（语法高亮用 vendored 的 `eshell-syntax-highlighting`，缓存 `executable-find`）+ ghostel（libghostty 终端，`C-c t` = `ghostel`、`C-x p t` = `ghostel-project`，shell 在 Windows 下为 `pwsh`，其余平台沿用 `$SHELL`）。⚠ Windows 走 ConPTY，原生模块与 `conpty.dll`/`OpenConsole.exe` 放 `var/ghostel/`（留包目录会被 MELPA 升级整目录替换删掉）；eshell 可视命令与 comint 输出解析也接 ghostel（`eshell-load-hook` / `comint-mode-hook` 上挂 mode，另有 `eshell/v` 内置命令）；evil 状态定为 `emacs`（insert/normal 键位会抢 C-a/C-e/C-k/C-u/C-p/C-n 和 ESC），semi-char 下这些键直通 shell，copy/line 模式各用自己键位，buffer 内关行号；`C-:` = `iys/ghostel-run`（当前目录新开 ghostel 跑命令，命令结束仍留在同一终端）；`consult-buffer` 里 ghostel 单独成组（窄化键 `t`） |
 | `user-lisp/init-dired.el` | dired 设置与 Git 状态标注：`dired-after-readin-hook` 给文件名加 `iys/gix-status` 前缀与 face，状态缓存见 `init-gix-status.el` |
 | `user-lisp/init-gix-status.el` | **只读 status 数据层**：`gix-diff-status` 解析/缓存（`iys/gix-status-cache-ttl`）、`iys/gix-status-invalidate`；dired 前缀/着色与 marginalia `file` 注解集成。不再提供自定义 status buffer；交互式状态/暂存/提交统一用原生 `vc-dir`（`C-x v d` / `iys/gix-vc-dir`） |
+| `user-lisp/init-gix-log.el` | `iys/consult-git-log`（consult 异步 commit 搜索，match hash/作者/消息，posframe 预览，`RET` 在原生 VC log buffer 打开该 commit）；`iys/gix-graph` / `iys/gix-graph-refresh` 为 Unicode git graph 试验视图，buffer 内 `d/=` 原生 `vc-diff`、`l` 原生 `vc-print-log`、`w` 复制 commit id |
 | `user-lisp/init-parens.el` | **括号显示**：默认很淡（`iys/paren-face`）+ 光标处强调（`show-paren` 反显加粗）。机制**改编自 rainbow-delimiters**（GPLv3），只保留"走括号 + 跳过字符串/注释/转义/双字符 opener"的必要代码、砍掉深度配色机器，故不再依赖 `rainbow-delimiters`；淡色按主题 fg/bg 现场混合（用 `init-ui` 的 `iys/ui--*`，须在其后 `require`） |
 | `user-lisp/evil-plugins/` | evil 相关插件合集：**内联**的 `evil-surround` / `evil-commentary`(+integration) / `evil-visualstar`（GPLv3），以及本仓库的 `evil-config.el` / `evil-keymaps.el` / `evil-vc.el` / `evil-dired.el` / `evil-ibuffer.el` / `evil-extra.el` / `mc-evil.el` / `ime.el`。见其 `README.md` |
 | `user-lisp/gcmh/gcmh.el` | **内联**的 `gcmh`（GC 调优，GPLv3），由 `init-base.el` `require`。见其 `README.md` |
@@ -67,7 +68,7 @@
 | `vendor/lspmux` | **git submodule**（`iysun/lspmux`，跟 `main`）。不装 eglot：Emacs 侧 `lspmux-client.el` / `lspmux-async.el` 与 Rust 端同源，`init-lsp.el` 直接从这份 submodule `load`。不放 `user-lisp/`，避免 Rust 树被字节编译。异步菜单是仓里的 `emacs/lspmux-async.el`，由 `init-lsp.el` 从这份 submodule 加载。新机器 `git clone --recurse-submodules`，再 `cargo install --path vendor/lspmux --bin lspmux`。日常开发仍在 `~/work/projects/lspmux`，推送后在本仓 `git submodule update --remote vendor/lspmux` 再装一遍 |
 
 当前启用的模块（见 `init.el` 末尾）：`init-base` `init-externals` `init-ui` `init-notify` `init-parens` `init-bars` `init-window`
-`init-completion` `init-dired` `init-git` `init-gix-diff` `init-gix-vc` `init-gix-status` `init-term` `init-project` `init-keymaps`
+`init-completion` `init-dired` `init-git` `init-gix-diff` `init-gix-vc` `init-gix-status` `init-gix-log` `init-term` `init-project` `init-keymaps`
 `init-lsp`（不装 eglot；各 mode 挂 `lspmux-client-ensure` 连 PATH 上的 `lspmux`，客户端 load 自 `vendor/lspmux`） `init-format` `init-navigation`` `init-isearch-pinyin`（isearch 里拼音首字母搜中文，只走 `C-s`/`C-r`，用 `pinyinlib`），以及 `user-lisp/evil-plugins/` 下的
 `evil-config` `evil-keymaps` `evil-vc` `evil-dired` `evil-ibuffer` `evil-extra` `mc-evil`（`ime` 由 `early-init.el` 加载）。
 其中 **`evil-config` 由 `init.el` 在 `after-init-hook`（depth -99）才 `require`**，让 evil 的加载

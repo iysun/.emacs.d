@@ -75,6 +75,7 @@
 (require 'init-gix-diff)
 (require 'init-gix-vc)
 (require 'init-gix-status)
+(require 'init-gix-log)
 (require 'init-term)
 (require 'init-project)
 (require 'mc-evil)
