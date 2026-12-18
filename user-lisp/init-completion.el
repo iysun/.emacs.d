@@ -90,8 +90,9 @@
     (setq this-command 'ignore)))
 
 (defun iys/search--select-seed ()
-  "选中 minibuffer 里的初始输入，并让 DEL/Delete 能一次清空。"
+  "选中 minibuffer 里的初始输入，直接输入可替换，DEL/Delete 可一次清空。"
   (when (and (minibufferp) (> (point-max) (minibuffer-prompt-end)))
+    (delete-selection-local-mode 1)
     (push-mark (minibuffer-prompt-end) nil t)
     (goto-char (point-max))
     (add-hook 'pre-command-hook #'iys/search--delete-seed nil t)))
