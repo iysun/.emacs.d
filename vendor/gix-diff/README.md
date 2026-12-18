@@ -11,9 +11,9 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `src/lib.rs` | 模块入口，导出 `gix-diff-hunks (FILE TEXT &optional REV)` |
-| `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（仅 revision/index/sha1）、`similar 3.3` |
-| `gix-diff-ui.el` | `gix-diff-mode` minor mode（idle 去抖、overlay 渲染） |
+| `src/lib.rs` | 模块入口，导出 `gix-diff-hunks`、`gix-diff-patch`、`gix-diff-blame`、`gix-diff-status`、`gix-diff-log`、`gix-diff-graph` |
+| `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（features `revision/index/sha1/blame/status`）、`similar 3.3` |
+| `gix-diff-ui.el` | `gix-diff-mode`（gutter fringe/margin 渲染、idle 去抖、hunk 导航/预览命令，不绑快捷键）；blame/status/log 的 Elisp 分别在 `user-lisp/init-gix-{blame,status,log}.el` |
 | `gix-diff.dll` | Windows 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `target/` | cargo 构建目录（已 gitignore） |
@@ -54,6 +54,8 @@ cp target/release/libgix_diff.so gix-diff.so
 - 未跟踪 / 非仓库文件会让模块抛 `rust-error`，包装捕获后只清空 overlay（`gix-diff--last-error` 留错误文本）。
 - 未处理重命名；删除在文件末尾时标记钉在最后一行。
 - 与 diff-hl 一样，overlay 数量很大时渲染成本仍在 Emacs redisplay 侧。
+- `gix-diff-blame` 走 gix blame；shallow 仓库按 `.git/shallow` 边界截断历史，避免回溯到缺失的父提交。
+- `gix-diff-graph` 是 Unicode 文本 graph 试验实现，布局以可读为先，不保证与 `git log --graph` 逐列一致。
 
 ## 接入
 
