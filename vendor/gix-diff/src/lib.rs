@@ -28,7 +28,15 @@ fn requests() -> &'static Mutex<HashMap<i64, RequestState>> {
     REQUESTS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+type Hunk = (u32, u32, u32, u32);
+
+fn hunk_store() -> &'static Mutex<HashMap<i64, Vec<Hunk>>> {
+    static HUNKS: OnceLock<Mutex<HashMap<i64, Vec<Hunk>>>> = OnceLock::new();
+    HUNKS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 static NEXT_REQUEST_ID: AtomicI64 = AtomicI64::new(1);
+static NEXT_HUNK_ID: AtomicI64 = AtomicI64::new(1);
 
 fn spawn_request<F>(task: F) -> i64
 where
@@ -171,34 +179,91 @@ fn commit_fields(commit: &gix::Commit<'_>) -> (String, String, i64, String, Stri
     (name, email, time, message, full)
 }
 
-/// Return a JSON array of hunks comparing TEXT (current buffer) against
+/// Compute line-level hunks comparing TEXT (current buffer) against
 /// the git baseline of FILE. REV nil => index (`:path`); otherwise `REV:path`.
-fn hunks_impl(file: String, text: String, rev: Option<String>) -> Result<String> {
+fn compute_hunks(file: String, text: String, rev: Option<String>) -> Result<Vec<Hunk>> {
     let (repo, rel) = open_repo_for(&file)?;
     let old = baseline_text(&repo, &rel, rev.as_deref())?;
     let new = text.replace("\r\n", "\n");
 
     let diff = similar::TextDiff::from_lines(old.as_str(), new.as_str());
-    let mut hunks: Vec<String> = Vec::new();
+    let mut hunks: Vec<Hunk> = Vec::new();
     for op in diff.ops() {
         if matches!(op, DiffOp::Equal { .. }) {
             continue;
         }
         let (old_range, new_range) = (op.old_range(), op.new_range());
-        hunks.push(format!(
-            "{{\"old_start\":{},\"old_lines\":{},\"new_start\":{},\"new_lines\":{}}}",
-            old_range.start + 1,
-            old_range.len(),
-            new_range.start + 1,
-            new_range.len()
+        hunks.push((
+            old_range.start as u32 + 1,
+            old_range.len() as u32,
+            new_range.start as u32 + 1,
+            new_range.len() as u32,
         ));
     }
-    Ok(format!("[{}]", hunks.join(",")))
+    Ok(hunks)
 }
 
+/// Compute hunks asynchronously and keep them in the module; the result is a
+/// decimal hunk-set id for `hunks_range`.
 #[defun]
 fn hunks_async(file: String, text: String, rev: Option<String>) -> Result<i64> {
-    Ok(spawn_request(move || hunks_impl(file, text, rev)))
+    Ok(spawn_request(move || {
+        let hunks = compute_hunks(file, text, rev)?;
+        let id = NEXT_HUNK_ID.fetch_add(1, Ordering::Relaxed);
+        hunk_store()
+            .lock()
+            .map_err(|_| err("hunk store lock poisoned"))?
+            .insert(id, hunks);
+        Ok(id.to_string())
+    }))
+}
+
+/// Return one character per line in START..=END for a hunk-set:
+/// `i` insert, `d` delete, `c` change, ` ` unchanged.
+#[defun]
+fn hunks_range(diff_id: i64, start: i64, end: i64) -> Result<String> {
+    let lo = start.max(1).min(u32::MAX as i64) as u32;
+    let hi = end.max(start).max(1).min(u32::MAX as i64) as u32;
+    if hi < lo {
+        return Ok(String::new());
+    }
+    let mut out = vec![b' '; (hi - lo + 1) as usize];
+    let store = hunk_store()
+        .lock()
+        .map_err(|_| err("hunk store lock poisoned"))?;
+    let Some(hunks) = store.get(&diff_id) else {
+        return Ok(String::new());
+    };
+    for &(_, old_lines, new_start, new_lines) in hunks {
+        let code = if old_lines == 0 {
+            b'i'
+        } else if new_lines == 0 {
+            b'd'
+        } else {
+            b'c'
+        };
+        let first = new_start.max(1);
+        let len = if new_lines == 0 { 1 } else { new_lines };
+        let last = first.saturating_add(len.saturating_sub(1));
+        let from = first.max(lo);
+        let to = last.min(hi);
+        if from <= to {
+            for line in from..=to {
+                out[(line - lo) as usize] = code;
+            }
+        }
+    }
+    Ok(String::from_utf8(out).expect("ASCII hunk types"))
+}
+
+/// Drop a hunk-set created by `hunks_async`.
+#[defun]
+fn release_diff(diff_id: i64) -> Result<bool> {
+    let removed = hunk_store()
+        .lock()
+        .map(|mut store| store.remove(&diff_id).is_some())
+        .unwrap_or(false);
+    Ok(removed)
 }
 
 fn shallow_since(repo: &gix::Repository) -> Option<gix::date::Time> {

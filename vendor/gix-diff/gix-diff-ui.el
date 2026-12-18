@@ -189,28 +189,87 @@ nil means the index; a string like \"HEAD\" compares against that revision."
           (gix-diff--ensure-margin-visible)
           (overlay-put ovl 'before-string (gix-diff--margin-spec type)))))))
 
-(defun gix-diff--render (hunks)
-  "Draw HUNKS as fringe or margin overlays."
-  (when (display-graphic-p) (gix-diff--ensure-bitmaps))
-  (dolist (h hunks)
-    (let* ((old-lines (alist-get 'old_lines h))
-           (new-lines (alist-get 'new_lines h))
-           (new-start (alist-get 'new_start h))
-           (type (cond ((zerop old-lines) 'insert)
-                       ((zerop new-lines) 'delete)
-                       (t 'change)))
-           ;; A deletion at eob has no following line, so pin it to the last one.
-           (first (max 1 new-start))
-           (len (if (eq type 'delete) 1 new-lines)))
-      (dotimes (i len)
-        (gix-diff--put-line (+ first i) type)))))
-
 (defvar-local gix-diff--request-id nil)
+(defvar-local gix-diff--diff-id nil)
+(defvar-local gix-diff--visible-key nil)
+
+(defun gix-diff--release-id (id)
+  (when id
+    (ignore-errors (gix-diff-release-diff id))))
+
+(defun gix-diff--release-diff ()
+  (when gix-diff--diff-id
+    (gix-diff--release-id gix-diff--diff-id))
+  (setq gix-diff--diff-id nil
+        gix-diff--visible-key nil))
+
+(defun gix-diff--window-range (win)
+  (cons (line-number-at-pos (window-start win))
+        (line-number-at-pos (window-end win t))))
+
+(defun gix-diff--visible-ranges ()
+  (let ((ranges nil))
+    (dolist (win (get-buffer-window-list (current-buffer) nil t))
+      (when (window-live-p win)
+        (push (gix-diff--window-range win) ranges)))
+    (sort ranges (lambda (a b) (< (car a) (car b))))))
+
+(defun gix-diff--update-visible ()
+  "Render hunk markers only for lines visible in windows showing this buffer."
+  (when gix-diff--diff-id
+    (let ((ranges (gix-diff--visible-ranges)))
+      (when (and ranges (not (equal ranges gix-diff--visible-key)))
+        (setq gix-diff--visible-key ranges)
+        (gix-diff--remove-overlays)
+        (when (display-graphic-p)
+          (gix-diff--ensure-bitmaps))
+        (let ((types (make-hash-table :test 'eql))
+              (max-line (line-number-at-pos (point-max))))
+          (dolist (range ranges)
+            (let* ((start (car range))
+                   (end (min (cdr range) max-line))
+                   (codes (if (<= start end)
+                              (gix-diff-hunks-range gix-diff--diff-id start end)
+                            "")))
+              (dotimes (i (length codes))
+                (let ((code (aref codes i)))
+                  (unless (eq code ?\s)
+                    (puthash (+ start i)
+                             (pcase code
+                               (?i 'insert)
+                               (?d 'delete)
+                               (?c 'change))
+                             types))))))
+          (maphash (lambda (line type)
+                     (when (and (>= line 1) (<= line max-line))
+                       (gix-diff--put-line line type)))
+                   types))))))
+
+(defun gix-diff--window-scroll (win _new-start)
+  (with-current-buffer (window-buffer win)
+    (when (and (bound-and-true-p gix-diff-mode)
+               gix-diff--diff-id)
+      (gix-diff--update-visible))))
+
+(defun gix-diff--window-size-change (frame)
+  (dolist (win (window-list frame 'nomini))
+    (with-current-buffer (window-buffer win)
+      (when (and (bound-and-true-p gix-diff-mode)
+                 gix-diff--diff-id)
+        (gix-diff--update-visible)))))
+
+(defun gix-diff--post-command ()
+  (when (and gix-diff-mode gix-diff--diff-id)
+    (gix-diff--update-visible)))
+
+(add-hook 'window-scroll-functions #'gix-diff--window-scroll)
+(add-hook 'window-size-change-functions #'gix-diff--window-size-change)
 
 (defun gix-diff--refresh ()
   "Recompute the diff for the current buffer and redraw overlays."
   (interactive)
   (gix-diff--remove-overlays)
+  (gix-diff--release-diff)
   (setq gix-diff--last-error nil)
   (iys/gix-diff--cancel gix-diff--request-id)
   (setq gix-diff--request-id nil)
@@ -224,21 +283,18 @@ nil means the index; a string like \"HEAD\" compares against that revision."
             (iys/gix-diff--call-async
              #'gix-diff-hunks-async
              (list file text rev)
-             (lambda (json)
+             (lambda (result)
                (when (buffer-live-p buf)
                  (with-current-buffer buf
                    (setq gix-diff--request-id nil)
-                   (when (= tick (buffer-chars-modified-tick))
-                     (condition-case err
-                         (let ((hunks (json-parse-string
-                                       json
-                                       :array-type 'list
-                                       :object-type 'alist)))
-                           (gix-diff--remove-overlays)
-                           (when hunks (gix-diff--render hunks)))
-                       (error
-                        (setq gix-diff--last-error
-                              (error-message-string err))))))))
+                   (let ((id (string-to-number result)))
+                     (if (and (> id 0)
+                              (= tick (buffer-chars-modified-tick)))
+                         (progn
+                           (gix-diff--release-diff)
+                           (setq gix-diff--diff-id id)
+                           (gix-diff--update-visible))
+                       (gix-diff--release-id id))))))
              (lambda (msg)
                (when (buffer-live-p buf)
                  (with-current-buffer buf
@@ -269,7 +325,8 @@ nil means the index; a string like \"HEAD\" compares against that revision."
     (cancel-timer gix-diff--timer))
   (setq gix-diff--timer nil)
   (iys/gix-diff--cancel gix-diff--request-id)
-  (setq gix-diff--request-id nil))
+  (setq gix-diff--request-id nil)
+  (gix-diff--release-diff))
 
 ;;;###autoload
 (define-minor-mode gix-diff-mode
@@ -281,12 +338,14 @@ nil means the index; a string like \"HEAD\" compares against that revision."
         (add-hook 'after-save-hook #'gix-diff--refresh-buffer nil t)
         (add-hook 'after-revert-hook #'gix-diff--schedule nil t)
         (add-hook 'kill-buffer-hook #'gix-diff--cancel-timer nil t)
+        (add-hook 'post-command-hook #'gix-diff--post-command nil t)
         (setq gix-diff--timer
               (run-with-idle-timer 0 nil #'gix-diff--refresh-buffer (current-buffer))))
     (remove-hook 'after-change-functions #'gix-diff--schedule t)
     (remove-hook 'after-save-hook #'gix-diff--refresh-buffer t)
     (remove-hook 'after-revert-hook #'gix-diff--schedule t)
     (remove-hook 'kill-buffer-hook #'gix-diff--cancel-timer t)
+    (remove-hook 'post-command-hook #'gix-diff--post-command t)
     (gix-diff--cancel-timer)
     (gix-diff--remove-overlays)
     (gix-diff--restore-margin)))
