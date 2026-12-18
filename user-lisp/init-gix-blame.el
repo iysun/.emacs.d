@@ -44,6 +44,7 @@
 (defvar-local iys/gix-blame--state nil)
 (defvar-local iys/gix-blame--source-buffer nil)
 (defvar-local iys/gix-blame--timer nil)
+(defvar-local iys/gix-blame--request-id nil)
 (defvar-local iys/gix-blame--saved-truncate-lines 'unset)
 (defvar iys/gix-blame--syncing nil)
 
@@ -258,8 +259,12 @@
         (src (current-buffer)))
     (when (and state
                (buffer-live-p (plist-get state :blame-buffer))
-               (window-live-p (plist-get state :blame-window)))
+               (window-live-p (plist-get state :blame-window))
+               buffer-file-name)
+      (iys/gix-blame--cancel-request)
       (let* ((file buffer-file-name)
+             (text (buffer-substring-no-properties (point-min) (point-max)))
+             (tick (buffer-chars-modified-tick))
              (src-win (plist-get state :source-window))
              (blame-win (plist-get state :blame-window))
              (src-start-line (and (window-live-p src-win)
@@ -267,29 +272,45 @@
                                     (line-number-at-pos (window-start src-win)))))
              (src-point-line (and (window-live-p src-win)
                                   (with-current-buffer src
-                                    (line-number-at-pos (window-point src-win)))))
-             (text (buffer-substring-no-properties (point-min) (point-max)))
-             (entries
-              (condition-case err
-                  (json-parse-string
-                   (gix-diff-blame file text nil)
-                   :array-type 'list
-                   :object-type 'alist
-                   :null-object nil
-                   :false-object nil)
-                (error
-                 (message "gix-blame failed: %s" (error-message-string err))
-                 nil))))
-        (when entries
-          (iys/gix-blame--render state entries)
-          (when (window-live-p blame-win)
-            (let ((buf (plist-get state :blame-buffer)))
-              (when src-start-line
-                (set-window-start blame-win
-                                  (iys/gix-blame--line-position buf src-start-line)))
-              (when src-point-line
-                (set-window-point blame-win
-                                  (iys/gix-blame--line-position buf src-point-line))))))))))
+                                    (line-number-at-pos (window-point src-win))))))
+        (setq iys/gix-blame--request-id
+              (iys/gix-diff--call-async
+               #'gix-diff-blame-async
+               (list file text nil)
+               (lambda (json)
+                 (when (buffer-live-p src)
+                   (with-current-buffer src
+                     (setq iys/gix-blame--request-id nil)
+                     (when (and (eq iys/gix-blame--state state)
+                                (= tick (buffer-chars-modified-tick)))
+                       (condition-case err
+                           (let ((entries
+                                  (json-parse-string
+                                   json
+                                   :array-type 'list
+                                   :object-type 'alist
+                                   :null-object nil
+                                   :false-object nil)))
+                             (when entries
+                               (iys/gix-blame--render state entries)
+                               (when (window-live-p blame-win)
+                                 (let ((buf (plist-get state :blame-buffer)))
+                                   (when src-start-line
+                                     (set-window-start
+                                      blame-win
+                                      (iys/gix-blame--line-position buf src-start-line)))
+                                   (when src-point-line
+                                     (set-window-point
+                                      blame-win
+                                      (iys/gix-blame--line-position buf src-point-line)))))))
+                         (error
+                          (message "gix-blame failed: %s"
+                                   (error-message-string err))))))))
+               (lambda (msg)
+                 (when (buffer-live-p src)
+                   (with-current-buffer src
+                     (setq iys/gix-blame--request-id nil)
+                     (message "gix-blame failed: %s" msg))))))))))
 
 (defun iys/gix-blame-refresh ()
   "Refresh the active gix blame view."
@@ -319,6 +340,11 @@
   (when (and iys/gix-blame--timer (timerp iys/gix-blame--timer))
     (cancel-timer iys/gix-blame--timer))
   (setq iys/gix-blame--timer nil))
+
+(defun iys/gix-blame--cancel-request ()
+  (when iys/gix-blame--request-id
+    (iys/gix-diff--cancel iys/gix-blame--request-id)
+    (setq iys/gix-blame--request-id nil)))
 
 (defun iys/gix-blame--buffer-name (file)
   (format "*gix-blame: %s*" (file-name-nondirectory file)))
@@ -394,6 +420,8 @@
 
 (defun iys/gix-blame--cleanup ()
   "Clean up when the source buffer is killed."
+  (iys/gix-blame--cancel-timer)
+  (iys/gix-blame--cancel-request)
   (when iys/gix-blame--state
     (let ((state iys/gix-blame--state)
           (iys/gix-blame--syncing t))
@@ -423,6 +451,7 @@
 
 (defun iys/gix-blame--disable ()
   (iys/gix-blame--cancel-timer)
+  (iys/gix-blame--cancel-request)
   (let ((state iys/gix-blame--state)
         (src (current-buffer)))
     (remove-hook 'after-save-hook #'iys/gix-blame--refresh-buffer t)

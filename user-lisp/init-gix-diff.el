@@ -29,4 +29,51 @@
 
 (add-hook 'find-file-hook #'iys/gix-diff--maybe-enable)
 
+(defvar iys/gix-diff--timers (make-hash-table :test 'eql))
+
+(defun iys/gix-diff--cancel (id)
+  (when id
+    (when-let* ((timer (gethash id iys/gix-diff--timers)))
+      (cancel-timer timer)
+      (remhash id iys/gix-diff--timers))
+    (when (fboundp 'gix-diff-cancel)
+      (ignore-errors (gix-diff-cancel id)))))
+
+(defun iys/gix-diff--call-async (start-fn args on-success &optional on-error)
+  "Call START-FN with ARGS on a worker thread and poll for its result.
+ON-SUCCESS receives the returned string; ON-ERROR receives an error
+message. Return the request id."
+  (let* ((req (apply start-fn args))
+         (timer nil))
+    (setq timer
+          (run-with-timer
+           0.03 0.03
+           (lambda ()
+             (when (timerp timer)
+               (condition-case err
+                   (let ((res (gix-diff-poll req)))
+                     (pcase (aref res 0)
+                       (?0 nil)
+                       (?1
+                        (cancel-timer timer)
+                        (remhash req iys/gix-diff--timers)
+                        (funcall on-success (substring res 1)))
+                       (?2
+                        (cancel-timer timer)
+                        (remhash req iys/gix-diff--timers)
+                        (when on-error
+                          (funcall on-error (substring res 1))))
+                       (_
+                        (cancel-timer timer)
+                        (remhash req iys/gix-diff--timers)
+                        (when on-error
+                          (funcall on-error "invalid poll response")))))
+                 (error
+                  (cancel-timer timer)
+                  (remhash req iys/gix-diff--timers)
+                  (when on-error
+                    (funcall on-error (error-message-string err)))))))))
+    (puthash req timer iys/gix-diff--timers)
+    req))
+
 (provide 'init-gix-diff)

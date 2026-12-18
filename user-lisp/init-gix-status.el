@@ -33,11 +33,15 @@
   "Face for conflicted files.")
 
 (defvar iys/gix-status--cache (make-hash-table :test 'equal))
+(defvar iys/gix-status--pending (make-hash-table :test 'equal))
+(defvar iys/gix-status-update-hook nil
+  "Hook run with ROOT after an asynchronous status refresh completes.")
 
 (defun iys/gix-status--available-p ()
   (and (iys/gix-diff--available-p)
        (condition-case nil (require 'gix-diff nil t) (error nil))
-       (fboundp 'gix-diff-status)))
+       (fboundp 'gix-diff-status-async)
+       (fboundp 'gix-diff-poll)))
 
 (defun iys/gix-status--entry-rank (staged worktree)
   (cond
@@ -102,30 +106,50 @@
       (when-let* ((root (locate-dominating-file dir ".git")))
         (file-name-as-directory (expand-file-name root))))))
 
+(defun iys/gix-status--cancel (root)
+  (when-let* ((id (gethash root iys/gix-status--pending)))
+    (iys/gix-diff--cancel id)
+    (remhash root iys/gix-status--pending)))
+
+(defun iys/gix-status--start (root)
+  (when (and (iys/gix-status--available-p)
+             (not (file-remote-p root)))
+    (let ((id (iys/gix-diff--call-async
+               #'gix-diff-status-async
+               (list root)
+               (lambda (json)
+                 (remhash root iys/gix-status--pending)
+                 (condition-case err
+                     (let* ((parsed (json-parse-string
+                                     json
+                                     :array-type 'list
+                                     :object-type 'alist
+                                     :null-object nil
+                                     :false-object nil))
+                            (canonical (or (alist-get 'root parsed) root))
+                            (data (iys/gix-status--parse parsed canonical)))
+                       (puthash root (cons (float-time) data)
+                                iys/gix-status--cache)
+                       (run-hook-with-args 'iys/gix-status-update-hook root))
+                   (error
+                    (message "gix-status failed: %s"
+                             (error-message-string err)))))
+               (lambda (msg)
+                 (remhash root iys/gix-status--pending)
+                 (message "gix-status failed: %s" msg)))))
+      (puthash root id iys/gix-status--pending)
+      id)))
+
 (defun iys/gix-status--raw (root &optional force)
   (let* ((root (file-name-as-directory (expand-file-name root)))
          (cached (gethash root iys/gix-status--cache))
          (now (float-time)))
+    (when (and force (gethash root iys/gix-status--pending))
+      (iys/gix-status--cancel root))
     (when (or force (null cached)
               (> (- now (car cached)) iys/gix-status-cache-ttl))
-      (let ((data
-             (when (iys/gix-status--available-p)
-               (condition-case err
-                   (let* ((json (json-parse-string
-                                 (gix-diff-status root)
-                                 :array-type 'list
-                                 :object-type 'alist
-                                 :null-object nil
-                                 :false-object nil))
-                          (canonical (or (alist-get 'root json) root)))
-                     (iys/gix-status--parse json canonical))
-                 (error
-                  (message "gix-status failed: %s" (error-message-string err))
-                  nil)))))
-        (setq cached (cons now data))
-        (puthash root cached iys/gix-status--cache))
-      (when (and (null (cdr cached)))
-        (remhash root iys/gix-status--cache)))
+      (unless (gethash root iys/gix-status--pending)
+        (iys/gix-status--start root)))
     (cdr (gethash root iys/gix-status--cache))))
 
 (defun iys/gix-status--for-dir (dir)
@@ -150,9 +174,14 @@
   "Clear cached git status. With ROOT, clear only that repository."
   (interactive)
   (if root
-      (remhash (file-name-as-directory (expand-file-name root))
-               iys/gix-status--cache)
-    (setq iys/gix-status--cache (make-hash-table :test 'equal))))
+      (let ((root (file-name-as-directory (expand-file-name root))))
+        (remhash root iys/gix-status--cache)
+        (iys/gix-status--cancel root))
+    (maphash (lambda (root id)
+               (iys/gix-diff--cancel id))
+             iys/gix-status--pending)
+    (setq iys/gix-status--pending (make-hash-table :test 'equal)
+          iys/gix-status--cache (make-hash-table :test 'equal))))
 
 (defun iys/gix-dired--annotate ()
   "Annotate the current dired buffer with git status markers."
@@ -221,7 +250,16 @@
             (concat prefix " " base)))
       base)))
 
+(defun iys/gix-dired--status-updated (root)
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (when (and (derived-mode-p 'dired-mode)
+                 (not (file-remote-p default-directory))
+                 (equal (iys/gix-status--root-for default-directory) root))
+        (iys/gix-dired--annotate)))))
+
 (add-hook 'dired-after-readin-hook #'iys/gix-dired--annotate)
+(add-hook 'iys/gix-status-update-hook #'iys/gix-dired--status-updated)
 
 (with-eval-after-load 'marginalia
   (advice-add 'marginalia-annotate-file :around

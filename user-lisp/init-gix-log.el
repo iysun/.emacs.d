@@ -30,7 +30,9 @@
 (defun iys/gix-log--available-p ()
   (and (iys/gix-diff--available-p)
        (condition-case nil (require 'gix-diff nil t) (error nil))
-       (fboundp 'gix-diff-log)))
+       (fboundp 'gix-diff-log-async)
+       (fboundp 'gix-diff-graph-async)
+       (fboundp 'gix-diff-poll)))
 
 (defun iys/gix-log--parse (json)
   (json-parse-string json
@@ -55,18 +57,41 @@
 
 (defun iys/gix-log--async-source (dir)
   (lambda (async)
-    (lambda (action)
-      (if (stringp action)
-          (let ((commits
-                 (condition-case err
-                     (iys/gix-log--parse
-                      (gix-diff-log dir action iys/gix-log-limit nil))
-                   (error
-                    (message "gix-log failed: %s" (error-message-string err))
-                    nil))))
-            (funcall async 'flush)
-            (funcall async commits))
-        (funcall async action)))))
+    (let ((req nil)
+          (generation 0))
+      (lambda (action)
+        (if (stringp action)
+            (let ((gen (setq generation (1+ generation))))
+              (when req
+                (iys/gix-diff--cancel req)
+                (setq req nil))
+              (setq req
+                    (iys/gix-diff--call-async
+                     #'gix-diff-log-async
+                     (list dir action iys/gix-log-limit nil)
+                     (lambda (json)
+                       (when (= gen generation)
+                         (setq req nil)
+                         (let ((commits
+                                (condition-case err
+                                    (iys/gix-log--parse json)
+                                  (error
+                                   (message "gix-log failed: %s"
+                                            (error-message-string err))
+                                   nil))))
+                           (funcall async 'flush)
+                           (funcall async commits))))
+                     (lambda (msg)
+                       (when (= gen generation)
+                         (setq req nil)
+                         (message "gix-log failed: %s" msg)
+                         (funcall async 'flush)
+                         (funcall async nil))))))
+          (when (and req (memq action '(cancel destroy exit)))
+            (iys/gix-diff--cancel req)
+            (setq req nil
+                  generation (1+ generation)))
+          (funcall async action))))))
 
 (defun iys/gix-log--details (commit)
   (let* ((refs (alist-get 'refs commit))
@@ -202,6 +227,7 @@
 
 (defvar-local iys/gix-graph--dir nil)
 (defvar-local iys/gix-graph--limit nil)
+(defvar-local iys/gix-graph--request-id nil)
 
 (defun iys/gix-graph--current-id ()
   (or (get-text-property (line-beginning-position) 'iys/gix-graph-commit)
@@ -227,22 +253,50 @@
     (message "%s" id)))
 
 (defun iys/gix-graph--render (buf dir limit)
-  (let* ((rows (iys/gix-log--parse (gix-diff-graph dir limit nil)))
-         (root (or (and-let* ((d (locate-dominating-file dir ".git")))
+  (let ((root (or (and-let* ((d (locate-dominating-file dir ".git")))
                      (expand-file-name d))
-                   dir)))
+                   dir))
+        (loading (propertize (format "Git graph %s (loading...)\n\n" dir)
+                             'face 'font-lock-variable-name-face)))
     (with-current-buffer buf
+      (when iys/gix-graph--request-id
+        (iys/gix-diff--cancel iys/gix-graph--request-id))
+      (setq-local iys/gix-graph--request-id nil)
       (let ((inhibit-read-only t))
         (erase-buffer)
-        (insert (propertize
-                 (format "Git graph %s (%d commits)\n\n"
-                         root (length rows))
-                 'face 'font-lock-variable-name-face))
-        (dolist (row rows)
-          (insert (propertize (iys/gix-graph--format-row row)
-                              'iys/gix-graph-commit (alist-get 'id row))
-                  "\n"))
-        (goto-char (point-min))))))
+        (insert loading))
+      (setq-local iys/gix-graph--request-id
+                  (iys/gix-diff--call-async
+                   #'gix-diff-graph-async
+                   (list dir limit nil)
+                   (lambda (json)
+                     (when (buffer-live-p buf)
+                       (with-current-buffer buf
+                         (setq-local iys/gix-graph--request-id nil)
+                         (condition-case err
+                             (let ((rows (iys/gix-log--parse json))
+                                   (inhibit-read-only t))
+                               (erase-buffer)
+                               (insert (propertize
+                                        (format "Git graph %s (%d commits)\n\n"
+                                                root (length rows))
+                                        'face 'font-lock-variable-name-face))
+                               (dolist (row rows)
+                                 (insert (propertize (iys/gix-graph--format-row row)
+                                                     'iys/gix-graph-commit (alist-get 'id row))
+                                         "\n"))
+                               (goto-char (point-min)))
+                           (error
+                            (message "gix-graph failed: %s"
+                                     (error-message-string err)))))))
+                   (lambda (msg)
+                     (when (buffer-live-p buf)
+                       (with-current-buffer buf
+                         (setq-local iys/gix-graph--request-id nil)
+                         (let ((inhibit-read-only t))
+                           (erase-buffer)
+                           (insert (propertize (format "Git graph %s failed: %s\n" root msg)
+                                               'face 'error)))))))))))
 
 ;;;###autoload
 (defun iys/gix-graph (&optional arg)

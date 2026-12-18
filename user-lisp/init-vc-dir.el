@@ -229,6 +229,18 @@
   (add-hook 'vc-dir-refresh-hook #'iys/vc-dir--update nil t)
   (iys/vc-dir--update))
 
+(defun iys/vc-dir--status-updated (root)
+  (let ((root (file-name-as-directory (expand-file-name root))))
+    (dolist (buf (buffer-list))
+      (with-current-buffer buf
+        (when (and (derived-mode-p 'vc-dir-mode)
+                   (equal (file-name-as-directory
+                           (expand-file-name (iys/vc-dir--root-dir)))
+                          root))
+          (iys/vc-dir--update))))))
+
+(add-hook 'iys/gix-status-update-hook #'iys/vc-dir--status-updated)
+
 (with-eval-after-load 'vc-dir
   (setq vc-dir-auto-hide-up-to-date t
         vc-dir-allow-mass-mark-changes t)

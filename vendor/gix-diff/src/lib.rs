@@ -3,6 +3,8 @@ use gix::ObjectId;
 use similar::DiffOp;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 emacs::plugin_is_GPL_compatible!();
 
@@ -13,6 +15,69 @@ fn init(_: &Env) -> Result<()> {
 
 fn err<E: std::fmt::Display>(e: E) -> emacs::Error {
     emacs::Error::msg(e.to_string())
+}
+
+enum RequestState {
+    Pending,
+    Done(String),
+    Failed(String),
+}
+
+fn requests() -> &'static Mutex<HashMap<i64, RequestState>> {
+    static REQUESTS: OnceLock<Mutex<HashMap<i64, RequestState>>> = OnceLock::new();
+    REQUESTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+static NEXT_REQUEST_ID: AtomicI64 = AtomicI64::new(1);
+
+fn spawn_request<F>(task: F) -> i64
+where
+    F: FnOnce() -> Result<String> + Send + 'static,
+{
+    let id = NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed);
+    if let Ok(mut map) = requests().lock() {
+        map.insert(id, RequestState::Pending);
+    }
+    std::thread::spawn(move || {
+        let state = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(task)) {
+            Ok(Ok(value)) => RequestState::Done(value),
+            Ok(Err(error)) => RequestState::Failed(error.to_string()),
+            Err(_) => RequestState::Failed("gix-diff worker panicked".to_string()),
+        };
+        if let Ok(mut map) = requests().lock() {
+            if let Some(slot) = map.get_mut(&id) {
+                *slot = state;
+            }
+        }
+    });
+    id
+}
+
+/// Poll a request created by an async function.
+/// Returns "0" while pending, "1" + result on success, "2" + error on failure.
+#[defun]
+fn poll(id: i64) -> Result<String> {
+    let mut map = requests().lock().map_err(|_| err("request lock poisoned"))?;
+    match map.get(&id) {
+        None => return Ok("2unknown request".to_string()),
+        Some(RequestState::Pending) => return Ok("0".to_string()),
+        Some(_) => {}
+    }
+    match map.remove(&id).expect("request disappeared") {
+        RequestState::Done(value) => Ok(format!("1{value}")),
+        RequestState::Failed(message) => Ok(format!("2{message}")),
+        RequestState::Pending => unreachable!(),
+    }
+}
+
+/// Cancel a pending request, dropping its result when the worker finishes.
+#[defun]
+fn cancel(id: i64) -> Result<bool> {
+    let removed = requests()
+        .lock()
+        .map(|mut map| map.remove(&id).is_some())
+        .unwrap_or(false);
+    Ok(removed)
 }
 
 fn absolute(p: &Path) -> std::result::Result<PathBuf, emacs::Error> {
@@ -161,8 +226,7 @@ fn commit_json(
 
 /// Return a JSON array of hunks comparing TEXT (current buffer) against
 /// the git baseline of FILE. REV nil => index (`:path`); otherwise `REV:path`.
-#[defun]
-fn hunks(file: String, text: String, rev: Option<String>) -> Result<String> {
+fn hunks_impl(file: String, text: String, rev: Option<String>) -> Result<String> {
     let (repo, rel) = open_repo_for(&file)?;
     let old = baseline_text(&repo, &rel, rev.as_deref())?;
     let new = text.replace("\r\n", "\n");
@@ -185,9 +249,18 @@ fn hunks(file: String, text: String, rev: Option<String>) -> Result<String> {
     Ok(format!("[{}]", hunks.join(",")))
 }
 
-/// Return a unified diff string comparing TEXT against the baseline of FILE.
 #[defun]
-fn patch(file: String, text: String, rev: Option<String>) -> Result<String> {
+fn hunks(file: String, text: String, rev: Option<String>) -> Result<String> {
+    hunks_impl(file, text, rev)
+}
+
+#[defun]
+fn hunks_async(file: String, text: String, rev: Option<String>) -> Result<i64> {
+    Ok(spawn_request(move || hunks_impl(file, text, rev)))
+}
+
+/// Return a unified diff string comparing TEXT against the baseline of FILE.
+fn patch_impl(file: String, text: String, rev: Option<String>) -> Result<String> {
     let (repo, rel) = open_repo_for(&file)?;
     let old = baseline_text(&repo, &rel, rev.as_deref())?;
     let new = text.replace("\r\n", "\n");
@@ -199,6 +272,16 @@ fn patch(file: String, text: String, rev: Option<String>) -> Result<String> {
         .context_radius(3)
         .header(&a, &b)
         .to_string())
+}
+
+#[defun]
+fn patch(file: String, text: String, rev: Option<String>) -> Result<String> {
+    patch_impl(file, text, rev)
+}
+
+#[defun]
+fn patch_async(file: String, text: String, rev: Option<String>) -> Result<i64> {
+    Ok(spawn_request(move || patch_impl(file, text, rev)))
 }
 
 fn shallow_since(repo: &gix::Repository) -> Option<gix::date::Time> {
@@ -219,8 +302,7 @@ fn shallow_since(repo: &gix::Repository) -> Option<gix::date::Time> {
 
 /// Return whole-file blame entries as JSON. With REV nil, blame TEXT as the
 /// worktree content of FILE; otherwise blame FILE at REV.
-#[defun]
-fn blame(file: String, text: String, rev: Option<String>) -> Result<String> {
+fn blame_impl(file: String, text: String, rev: Option<String>) -> Result<String> {
     let (repo, rel) = open_repo_for(&file)?;
     let (start, _head) = match rev.as_deref() {
         Some(r) if !r.is_empty() => {
@@ -309,9 +391,18 @@ fn blame(file: String, text: String, rev: Option<String>) -> Result<String> {
     Ok(format!("[{}]", entries.join(",")))
 }
 
-/// Return repository status as a JSON object with root, branch, head and entries.
 #[defun]
-fn status(dir: String) -> Result<String> {
+fn blame(file: String, text: String, rev: Option<String>) -> Result<String> {
+    blame_impl(file, text, rev)
+}
+
+#[defun]
+fn blame_async(file: String, text: String, rev: Option<String>) -> Result<i64> {
+    Ok(spawn_request(move || blame_impl(file, text, rev)))
+}
+
+/// Return repository status as a JSON object with root, branch, head and entries.
+fn status_impl(dir: String) -> Result<String> {
     let p = absolute(Path::new(&dir))?;
     let repo = gix::discover(&p).map_err(|e| err(format!("discover: {e}")))?;
     let workdir = repo.workdir().ok_or_else(|| err("bare repository"))?;
@@ -390,6 +481,16 @@ fn status(dir: String) -> Result<String> {
     ))
 }
 
+#[defun]
+fn status(dir: String) -> Result<String> {
+    status_impl(dir)
+}
+
+#[defun]
+fn status_async(dir: String) -> Result<i64> {
+    Ok(spawn_request(move || status_impl(dir)))
+}
+
 fn walk_commits(
     repo: &gix::Repository,
     rev: Option<&str>,
@@ -439,8 +540,7 @@ fn walk_commits(
 }
 
 /// Search commits in DIR. Returns a JSON array ordered from newest to oldest.
-#[defun]
-fn log(
+fn log_impl(
     dir: String,
     query: Option<String>,
     limit: Option<i64>,
@@ -467,6 +567,26 @@ fn log(
         ));
     }
     Ok(format!("[{}]", rows.join(",")))
+}
+
+#[defun]
+fn log(
+    dir: String,
+    query: Option<String>,
+    limit: Option<i64>,
+    rev: Option<String>,
+) -> Result<String> {
+    log_impl(dir, query, limit, rev)
+}
+
+#[defun]
+fn log_async(
+    dir: String,
+    query: Option<String>,
+    limit: Option<i64>,
+    rev: Option<String>,
+) -> Result<i64> {
+    Ok(spawn_request(move || log_impl(dir, query, limit, rev)))
 }
 
 fn assign_parent(
@@ -623,8 +743,7 @@ fn build_graph(
 }
 
 /// Return a JSON array of graph rows for DIR up to LIMIT commits.
-#[defun]
-fn graph(dir: String, limit: Option<i64>, rev: Option<String>) -> Result<String> {
+fn graph_impl(dir: String, limit: Option<i64>, rev: Option<String>) -> Result<String> {
     let p = absolute(Path::new(&dir))?;
     let repo = gix::discover(&p).map_err(|e| err(format!("discover: {e}")))?;
     let limit = limit.unwrap_or(300).max(1) as usize;
@@ -648,4 +767,14 @@ fn graph(dir: String, limit: Option<i64>, rev: Option<String>) -> Result<String>
         ));
     }
     Ok(format!("[{}]", out.join(",")))
+}
+
+#[defun]
+fn graph(dir: String, limit: Option<i64>, rev: Option<String>) -> Result<String> {
+    graph_impl(dir, limit, rev)
+}
+
+#[defun]
+fn graph_async(dir: String, limit: Option<i64>, rev: Option<String>) -> Result<i64> {
+    Ok(spawn_request(move || graph_impl(dir, limit, rev)))
 }
