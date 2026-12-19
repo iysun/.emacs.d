@@ -32,32 +32,6 @@
 
 (add-hook 'after-init-hook 'which-key-mode)
 
-(setq prefix-help-command 'embark-prefix-help-command)
-(progn 
-  (defun posframe-display-buffer (buffer)
-    (let ((default-bgc (face-attribute 'default :background))
-          (hl (face-attribute 'highlight :background)))
-      (when buffer (posframe-show
-                    buffer
-                    :poshandler 'posframe-poshandler-frame-center
-                    :font-height 1.0
-                    :font-width 1.0
-                    :border-width 5
-                    :left-fringe 20
-                    :right-fringe 20
-                    :border-color hl
-                    :background-color default-bgc))))
-  (defun embark-get-buffer-pos-display (orig-fun)
-    (interactive)
-    (let* ((orig-result (funcall orig-fun)))
-      (lambda (&optional keymap targets prefix)
-        (let ((result (funcall orig-result keymap targets prefix)))
-          (when (and result (windowp result))
-            (posframe-display-buffer (window-buffer result))
-            (delete-window result))))))
-  (advice-add #'embark-verbose-indicator :around #'embark-get-buffer-pos-display)
-  )
-
 (progn
   (advice-add #'register-preview :override #'consult-register-window)
   (setq register-preview-delay 0.5)

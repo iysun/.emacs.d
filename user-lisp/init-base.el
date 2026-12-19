@@ -22,6 +22,7 @@
   )
 
 (setq eldoc-echo-area-prefer-doc-buffer t)
+(repeat-mode 1)
 
 (setq show-paren-style 'parenthesis
       show-paren-context-when-offscreen 'overlay

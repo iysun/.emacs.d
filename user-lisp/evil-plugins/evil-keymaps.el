@@ -5,6 +5,7 @@
 (defvar eshell-mode-map)
 
 (with-eval-after-load 'evil
+  (evil-define-key 'normal 'global (kbd "M-.") 'repeat)
   (evil-define-key 'normal 'global (kbd "SPC f") 'iys/format-buffer)
   (evil-define-key 'normal 'global (kbd "SPC c") 'iys/lspmux-index)
   (evil-define-key 'normal 'global (kbd "gh") 'iys/doc-at-point)

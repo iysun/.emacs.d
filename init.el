@@ -14,13 +14,10 @@
 
 (defvar iys/packages
   '(evil
-    posframe
     multiple-cursors
     nerd-icons
     popper
     consult
-    embark
-    embark-consult
     marginalia
     orderless
     vertico

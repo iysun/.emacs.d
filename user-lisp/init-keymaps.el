@@ -10,8 +10,7 @@
   (interactive)
   (capitalize-word -1))
 
-(global-set-key (kbd "C-;") 'embark-act)
-(global-set-key (kbd "C-h b") 'embark-bindings)
+(global-set-key (kbd "M-.") 'repeat)
 
 (global-set-key (kbd "M-k") 'mc/mark-previous-like-this)
 (global-set-key (kbd "M-j") 'mc/mark-next-like-this)

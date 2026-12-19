@@ -1,5 +1,5 @@
 ;; evil-extra.el 	-*- lexical-binding: t -*-
-;; 内联自 evil-collection（20260623.308，GPLv3）的 special mode 键位：compile/embark/help/xref/package-menu/grep/proced（occur 是本仓库补的）；VC 见 evil-vc.el、dired 见 evil-dired.el、ibuffer 见 evil-ibuffer.el
+;; 内联自 evil-collection（20260623.308，GPLv3）的 special mode 键位：compile/help/xref/package-menu/grep/proced（occur 是本仓库补的）；VC 见 evil-vc.el、dired 见 evil-dired.el、ibuffer 见 evil-ibuffer.el
 ;; `evil-define-key' 是宏（编译期需 evil，故 eval-when-compile）；目标 map 未建好时它会自动推迟。
 
 (eval-when-compile (require 'evil))
@@ -79,14 +79,6 @@
   (iys--evil-extra-readonly-bindings compilation-mode-map)
   (iys--evil-extra-compile-map compilation-mode-map)
   (iys--evil-extra-compile-map compilation-minor-mode-map)
-
-  (evil-define-key 'normal embark-collect-mode-map
-    "a"        'embark-act
-    "A"        'embark-act-all
-    "E"        'embark-export
-    (kbd "M-a") 'embark-collect-direct-action-minor-mode
-    "m"        'embark-select
-    "gr"       'revert-buffer)
 
   (evil-set-initial-state 'help-mode 'normal)
   (iys--evil-extra-readonly-bindings help-mode-map)

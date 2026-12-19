@@ -88,9 +88,9 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 ⚠ 自定义 forward-op 必须返回
 「未移动数」（0=成功），否则 `evil-forward-nearest` 的 `(zerop ...)` 会报 wrong-type-argument。
 
-`init-format`（`SPC f` = `iys/format-buffer` → `lspmux-client-format-buffer`；shell 等无 LSP 的语言由 mux 跑 `format` argv，已卸 apheleia）。定义跳转在 `lspmux-async-mode` 里走 `gd` / `M-.`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。声明了服务器的语言只走上游，其余语言只走 ctags，citre 已卸。
+`init-format`（`SPC f` = `iys/format-buffer` → `lspmux-client-format-buffer`；shell 等无 LSP 的语言由 mux 跑 `format` argv，已卸 apheleia）。定义跳转在 `lspmux-async-mode` 里走 `gd`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。声明了服务器的语言只走上游，其余语言只走 ctags，citre 已卸。
 打开文件不自动跑 ctags（`lspmux-client-auto-index` 为 nil，已有缓存在保存时增量更新）；要重建用 `SPC c` = `iys/lspmux-index`。
-`gh` 有 lspmux 连接时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）。没有服务器时是 `iys/doc-at-point`（`init-base.el`）：首次用内置 `eldoc` 弹文档，窗口已开时再按一次跳进去。`gd` / `M-.` 同样：有服务器走 lspmux，否则 xref。
+`gh` 有 lspmux 连接时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）。没有服务器时是 `iys/doc-at-point`（`init-base.el`）：首次用内置 `eldoc` 弹文档，窗口已开时再按一次跳进去。`gd` 同样：有服务器走 lspmux，否则 xref。`repeat-mode` 已启用，`M-.` 绑定 `repeat` 重复上一条命令。
 `lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：`init-lsp.el` load submodule 里的 `emacs/lspmux-client.el` 连 PATH 上的 `lspmux`（Rust 端由 `cargo install --path vendor/lspmux --bin lspmux` 装）。`iys/lspmux-config` 保持 `nil`，不叠语言表。`shfmt` 在 lspmux 内置表里。某台机器要不要 `jdtls`、JDK 路径是什么，写那台机器的用户配置（`[[language]]` 和 `[[server]]` 一起写）。Emacs 不声明 `servers = ["jdtls"]`，否则没装的机器会关掉 Java 的 ctags。
 
 ## 本机第三方程序

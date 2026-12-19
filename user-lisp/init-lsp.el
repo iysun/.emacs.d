@@ -30,12 +30,11 @@
       (call-interactively #'lspmux-async-hover)
     (call-interactively #'iys/doc-at-point)))
 
-;; 子模块把 gd/M-./gh 绑死在 lspmux 上，没服务器就报「没有 LSP」。
-;; 这份 with-eval-after-load 必须晚于 lspmux-async.el 里的那份，否则会被盖回去。
+;; 子模块把 gd/M-./gh 绑死在 lspmux 上，没服务器就报「没有 LSP」；M-. 改回重复命令。
 (with-eval-after-load 'evil
   (evil-define-minor-mode-key 'normal 'lspmux-async-mode
     (kbd "gd") #'iys/lsp-definition
-    (kbd "M-.") #'iys/lsp-definition
+    (kbd "M-.") #'repeat
     (kbd "gh") #'iys/lsp-hover))
 
 (declare-function lspmux-async-complete "lspmux-async")

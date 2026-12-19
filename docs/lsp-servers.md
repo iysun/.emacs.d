@@ -59,7 +59,7 @@ gopls 安装到 `$GOPATH/bin`（默认 `~/go/bin`），确保该目录在 `PATH`
 | 命令 | 说明 |
 |---|---|
 | `C-M-i` | 补全（`iys/lsp-complete` → `lspmux-async-complete`，菜单异步弹出） |
-| `gd` / `M-.` | 跳定义（`iys/lsp-definition`：有连接走 `lspmux-async-definition`，否则 xref） |
+| `gd` | 跳定义（`iys/lsp-definition`：有连接走 `lspmux-async-definition`，否则 xref） |
 | `gD` | 类型定义 |
 | `gR` / `M-?` | 查引用 |
 | `gh` | 悬停文档（`iys/lsp-hover`，出在通知面板；再按一次落到普通窗口） |
