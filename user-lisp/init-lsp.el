@@ -24,14 +24,11 @@
     (call-interactively #'xref-find-definitions)))
 
 (defun iys/lsp-hover ()
-  "看光标处的文档。通知已在时再按一次落到普通窗口。"
+  "看光标处的文档。"
   (interactive)
-  (if (and (boundp 'iys-notify--buffer)
-           (buffer-live-p iys-notify--buffer))
-      (call-interactively #'iys-notify-pop-out)
-    (if (lspmux-async--server)
-        (call-interactively #'lspmux-async-hover)
-      (call-interactively #'iys/doc-at-point))))
+  (if (lspmux-async--server)
+      (call-interactively #'lspmux-async-hover)
+    (call-interactively #'iys/doc-at-point)))
 
 ;; 子模块把 gd/M-./gh 绑死在 lspmux 上，没服务器就报「没有 LSP」。
 ;; 这份 with-eval-after-load 必须晚于 lspmux-async.el 里的那份，否则会被盖回去。
@@ -41,20 +38,12 @@
     (kbd "M-.") #'iys/lsp-definition
     (kbd "gh") #'iys/lsp-hover))
 
-;; `gh' 的第二次要能看到第一次的文档通知，别在 pre-command 里先关掉。
-(defvar iys-notify-persist-commands)
-(with-eval-after-load 'iys-notify
-  (add-to-list 'iys-notify-persist-commands 'iys/lsp-hover))
-
 (declare-function lspmux-async-complete "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
 (declare-function lspmux-async--server "lspmux-async")
 (declare-function lspmux-async-definition "lspmux-async")
 (declare-function lspmux-async-hover "lspmux-async")
-(declare-function iys/doc-at-point "init-notify")
-(declare-function iys-notify-pop-out "iys-notify")
-(defvar iys-notify--buffer)
-(defvar iys-notify-persist-commands)
+(declare-function iys/doc-at-point "init-base")
 
 ;; ⚠ 必须 setopt（setq 不触发 defcustom 的 :set）；只有没有 maybe 路由的语言靠它才走 ts-mode
 ;; ⚠ 延迟到 startup hook：setopt 会载入 treesit 并生成 remap，占 init 时间

@@ -18,9 +18,6 @@
     (evil-normalize-keymaps))
   (add-hook 'eshell-mode-hook #'iys/eshell--evil-insert-keys 90)
 
-  ;; 覆盖 evil 默认的 C-w w 循环切窗，改用自写窗口缩放 hydra（定义见 init-window.el）。
-  (define-key evil-window-map (kbd "w") #'hydra-window-size/body)
-
   ;; ⚠ clipboard-kill-ring-save 不带 yank-handler，按行选区按 Y 会退化成字符级粘贴
   (evil-define-operator iys/evil-visual-yank-clipboard (beg end type)
     "可视态 Y：复制到系统剪贴板，保留行/块类型。"

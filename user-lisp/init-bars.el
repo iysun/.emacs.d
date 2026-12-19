@@ -69,13 +69,9 @@ padding 为 0 则返回 nil。
       "#d0d0d0")))
 
 (defun iys/ui--style-window-divider ()
-  "托盘开着时，`window-divider' 就是编辑区和托盘之间那条 1px 细线。
-不到 3 像素时整段都画这个 face，所以颜色要直接涂在它上面。
-关掉托盘后改回 tab-line 底色，1px 的右侧分割线才不会露出来。"
+  "分割线跟 tab-line 同底色，1px 的右侧分割线才不会露出来。"
   (let ((line (iys/ui--divider-color))
-        (bg (iys/ui--bg-of 'tab-line))
-        (tray (and (display-graphic-p)
-                   (bound-and-true-p iys/ui-echo-tray-mode))))
+        (bg (iys/ui--bg-of 'tab-line)))
     (when (facep 'window-divider-first-pixel)
       (set-face-attribute 'window-divider-first-pixel nil
                           :foreground line :background line))
@@ -84,12 +80,10 @@ padding 为 0 则返回 nil。
                           :foreground bg :background bg))
     (when (facep 'window-divider)
       (set-face-attribute 'window-divider nil
-                          :foreground (if tray line bg)
-                          :background (if tray line bg)))))
+                          :foreground bg :background bg))))
 
 (defun iys/ui-setup-bars (&rest _)
-  "把 mode-line 与 tab-line 调成字号一致、厚度一致的一对。
-托盘开着时 mode-line 不显示，编辑区和托盘之间是 1px 的 window divider。"
+  "把 mode-line 与 tab-line 调成字号一致、厚度一致的一对。"
   (require 'tab-line nil t)                       ; 确保 tab-line-* face 已定义
   ;; mode-line-active 是 Emacs 29+，故逐个 facep 判断
   (dolist (f '(mode-line mode-line-active mode-line-inactive))

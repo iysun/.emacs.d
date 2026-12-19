@@ -26,11 +26,9 @@
 (add-hook 'after-init-hook 'marginalia-mode)
 
 (with-eval-after-load 'vertico
-  (setq vertico-cycle t)
-  )
-(add-hook 'after-init-hook  'vertico-mode)
-(add-hook 'vertico-mode-hook  'vertico-reverse-mode)
-(add-hook 'vertico-mode-hook  'vertico-multiform-mode)
+  (setq vertico-cycle t))
+(add-hook 'after-init-hook 'vertico-mode)
+(add-hook 'after-init-hook 'vertico-flat-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
 

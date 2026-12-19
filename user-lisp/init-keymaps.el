@@ -39,8 +39,8 @@
 (global-set-key (kbd "C-c i") 'consult-info)
 (global-set-key (kbd "C-c e") 'eshell)
 (global-set-key (kbd "C-c t") 'ghostel)
-(global-set-key (kbd "C-c u") 'hydra-winner/winner-undo)
-(global-set-key (kbd "C-c r") 'hydra-winner/winner-redo)
+(global-set-key (kbd "C-c u") 'winner-undo)
+(global-set-key (kbd "C-c r") 'winner-redo)
 
 (global-set-key (kbd "M-y") 'consult-yank-pop)
 (global-set-key (kbd "C-:") 'iys/ghostel-run)
@@ -82,8 +82,5 @@
 (global-set-key (kbd "C-M-m") 'mc/skip-to-next-like-this)
 (global-set-key (kbd "C-M-a") 'mc/mark-all-like-this)
 (global-set-key (kbd "C-M-l") 'mc/edit-lines)
-
-(with-eval-after-load 'smerge-mode
-  (define-key smerge-mode-map (kbd "C-c ^ ^") 'hydra-smerge/body))
 
 (provide 'init-keymaps)
