@@ -19,6 +19,28 @@ mode-line 挤爆。"
                 'help-echo help
                 'local-map map)))
 
+(defvar evil-local-mode)
+(defvar evil-mode-line-tag)
+(defvar evil-state)
+
+(defun iys/ui--ml-evil ()
+  "Evil 状态标签，按当前状态取主题色。"
+  (if (bound-and-true-p evil-local-mode)
+      (concat
+       (propertize evil-mode-line-tag
+                   'face
+                   (pcase evil-state
+                     ('normal 'font-lock-keyword-face)
+                     ('insert 'font-lock-string-face)
+                     ('visual 'font-lock-constant-face)
+                     ('replace 'error)
+                     ('emacs 'font-lock-function-name-face)
+                     ('motion 'font-lock-type-face)
+                     ('operator 'font-lock-preprocessor-face)
+                     (_ 'font-lock-keyword-face)))
+       " ")
+    ""))
+
 (defvar-local iys/ui--ml-vc-cache nil)
 (defvar-local iys/ui--ml-project-cache nil)
 
@@ -37,7 +59,8 @@ mode-line 挤爆。"
                                  (if (string-empty-p b) "?" b))
                              "-")))
               (iys/ui--ml-click
-               (iys/ui--ml-truncate (substring-no-properties branch))
+               (propertize (iys/ui--ml-truncate (substring-no-properties branch))
+                           'face 'font-lock-string-face)
                "mouse-1: vc-dir"
                #'vc-dir)))))
 
@@ -50,11 +73,13 @@ mode-line 挤爆。"
             (let ((proj (ignore-errors (project-current))))
               (if proj
                   (iys/ui--ml-click
-                   (iys/ui--ml-truncate
-                    (if (fboundp 'project-name)
-                        (project-name proj)
-                      (file-name-nondirectory
-                       (directory-file-name (project-root proj)))))
+                   (propertize
+                    (iys/ui--ml-truncate
+                     (if (fboundp 'project-name)
+                         (project-name proj)
+                       (file-name-nondirectory
+                        (directory-file-name (project-root proj)))))
+                    'face 'font-lock-function-name-face)
                    "mouse-1: 切换 project"
                    #'project-switch-project)
                 "")))))
@@ -70,10 +95,8 @@ mode-line 挤爆。"
   '("%e" "  "
     (:propertize
      (:eval (if (char-displayable-p ?λ) "λ  " "   "))
-     face font-lock-keyword-face)
-    (:eval (if (bound-and-true-p evil-local-mode)
-               (format "%s " evil-mode-line-tag)
-             ""))
+     face font-lock-preprocessor-face)
+    (:eval (iys/ui--ml-evil))
     mode-line-frame-identification
     mode-line-buffer-identification
     "   "
@@ -90,8 +113,23 @@ mode-line 挤爆。"
     mode-line-misc-info
     "  "))
 
-(setq-default mode-line-buffer-identification '(" %b")
-              mode-line-position-column-line-format '(" %l:%c"))
+(setq-default mode-line-buffer-identification
+              '(:propertize " %b" face mode-line-buffer-id)
+              mode-line-position
+              `((:propertize ("" mode-line-percent-position)
+                             local-map ,mode-line-column-line-number-mode-map
+                             mouse-face mode-line-highlight
+                             help-echo "Window Scroll Percentage")
+                (line-number-mode
+                 (6 (:propertize " L%l" face font-lock-constant-face
+                                 local-map ,mode-line-column-line-number-mode-map
+                                 mouse-face mode-line-highlight
+                                 help-echo "Line number")))
+                (column-number-mode
+                 (6 (:propertize " C%c" face font-lock-constant-face
+                                 local-map ,mode-line-column-line-number-mode-map
+                                 mouse-face mode-line-highlight
+                                 help-echo "Column number")))))
 
 (dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook dired-mode-hook))
   (add-hook hook (lambda ()

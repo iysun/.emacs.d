@@ -14,25 +14,22 @@
     name))
 
 (defun iys/tab-line-buffer-group-by-project (&optional buffer)
-  "Group buffers by project root via project.el.
-每个项目分成两个组：文件 buffer 归 \"[项目]\"，非文件 buffer（编译 / xref /
-help / eshell / VC 等）归 \"|项目|\"；不在任何项目内的 buffer 归 \"Other\"。
+  "Group file buffers by project root via project.el.
+项目内文件归 \"[项目]\"，项目外文件归 \"[Other]\"，非文件 buffer 统一归 \" Other \"。
 项目名超过 `iys/tab-line-group-name-max' 个字符会截断并加省略号。
 ⚠ 返回值同时是分组的\"身份\"标识（`iys/tab-line--group-buffers' 用 `equal' 比较），
 截断后若两个项目名前部相同，会被当成同一个组。"
   (with-current-buffer (or buffer (current-buffer))
     (let* ((file (buffer-file-name))
-           (dir (or file default-directory))
-           (proj (project-current nil dir))
+           (proj (and file (project-current nil file)))
            (root (when proj (project-root proj)))
            (name (iys/tab-line--shorten-name
                   (if root
                       (file-name-nondirectory (directory-file-name root))
                     "Other"))))
-      (cond
-       (file (concat "[" name "]"))
-       (root (concat "|" name "|"))
-       (t " Other ")))))
+      (if file
+          (concat "[" name "]")
+        " Other "))))
 
 (defun iys/tab-line--popup-buffer-p (buf)
   "BUF 是否应该被排除在 tab-line 之外：popper 弹窗或 dashboard 首页。
@@ -47,15 +44,15 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
              (popper-popup-p buf)))))
 
 (defun iys/tab-line-filter (buffers)
-  "Filter out LSP 服务端 buffer（`lspmux' 的进程 / events / stderr）
-/ popper 弹窗 / dashboard buffer from tab-line."
+  "只保留文件 buffer，排除 LSP 服务端 buffer（`lspmux' 的进程 / events / stderr）与弹窗。"
   (let (result)
     (dolist (buf buffers (nreverse result))
       (let ((name (buffer-name buf)))
-        (unless (or (and name
-                          (let ((case-fold-search t))
-                            (string-match-p "\\`\\s-*\\*?lspmux\\[" name)))
-                    (iys/tab-line--popup-buffer-p buf))
+        (when (and (buffer-file-name buf)
+                   (not (and name
+                             (let ((case-fold-search t))
+                               (string-match-p "\\`\\s-*\\*?lspmux\\[" name))))
+                   (not (iys/tab-line--popup-buffer-p buf)))
           (push buf result))))))
 
 (defun iys/tab-line--hide-tab-line (buf)
@@ -65,12 +62,12 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
       (when tab-line-mode (tab-line-mode -1)))))
 
 (defun iys/tab-line--show-tab-line (buf)
-  "把 tab-line 还给 BUF。
+  "把 tab-line 还给 BUF（仅文件 buffer）。
 走 `tab-line-mode--turn-on' 而不是直接 `(tab-line-mode 1)'：前者是 `global-tab-line-mode'
 自己用的开启入口，会复查 minibuffer / `tab-line-exclude-modes' / `tab-line-exclude-buffers'
 / `tab-line-exclude' 这几条排除规则，不会在本来就不该有 tab-line 的 buffer（如
 `completion-list-mode'）里凭空开出一条来。"
-  (when (buffer-live-p buf)
+  (when (and (buffer-live-p buf) (buffer-file-name buf))
     (with-current-buffer buf
       (when (and global-tab-line-mode
                  (not tab-line-mode)
@@ -235,7 +232,23 @@ buffer tab 的场景已经超出人工数字母找 tab 的实用范围，不值�
 (add-hook 'first-change-hook #'iys/tab-line-refresh)
 (add-hook 'after-save-hook   #'iys/tab-line-refresh)
 
-(add-hook 'after-init-hook 'global-tab-line-mode)
+(defun iys/tab-line--sync-mode ()
+  "文件 buffer 显示 tab-line，其余 buffer 隐藏。"
+  (let ((buf (current-buffer)))
+    (if (buffer-file-name buf)
+        (iys/tab-line--show-tab-line buf)
+      (iys/tab-line--hide-tab-line buf))))
+
+(defun iys/tab-line--enable-global ()
+  (global-tab-line-mode 1)
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (iys/tab-line--sync-mode))))
+
+(add-hook 'after-init-hook #'iys/tab-line--enable-global)
+(add-hook 'after-change-major-mode-hook #'iys/tab-line--sync-mode 100)
+(add-hook 'find-file-hook #'iys/tab-line--sync-mode)
+(add-hook 'after-save-hook #'iys/tab-line--sync-mode)
 
 (defun iys/tab-line--group-names ()
   "当前所有 tab-line 分组名（按字母序去重），供 consult `?g' 源枚举。"
