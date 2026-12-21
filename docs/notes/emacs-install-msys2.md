@@ -102,6 +102,10 @@ foreach ($n in "emacs","emacsclient","emacsclientw","etags","ctags") {
 - **配置侧唯一的实质改动在 `user-lisp/init-lsp.el` 的 tree-sitter 路由**：`treesit-enabled-modes`
   必须用 `setopt`（`setq` 静默失效，会导致 ts-mode 与 `lspmux-client-ensure` 全部不生效），且列白名单而非写 `t`。
   原委见 [lsp-tuning.md](lsp-tuning.md)。
+- **Windows 版 tree-sitter 还依赖 `wasmtime.dll`**：`libtree-sitter.dll` 动态加载 wasmtime 引擎；
+  若它不在 Emacs 的 `bin\` 下，`treesit-available-p` 返回 nil，`treesit-enabled-modes` 的
+  `defcustom :type` 选项集为空，`setopt` 会报类型不匹配且 remap 逻辑静默不执行。
+  从 msys2 的 `ucrt64\bin\wasmtime.dll` 复制到 Emacs 的 `bin\` 即可（实测 Emacs 31.1，约 22MB）。
 - **两条新默认值配置里没覆盖，先用着**：`split-window-preferred-direction` 默认 `longest`
   （宽屏下 `display-buffer` 改为左右分屏；不适应就设 `'vertical`）、终端下
   `xterm-mouse-mode` 默认开启（只影响 TTY）。
