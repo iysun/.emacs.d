@@ -323,6 +323,19 @@
    `(flycheck-fringe-warning ((t (:foreground ,dank-yellow))))
    `(flycheck-fringe-info ((t (:foreground ,dank-blue))))
 
+   ;; Completions (vertico / lspmux async menu)
+   `(tooltip ((t (:background ,surface-container :foreground ,on-surface))))
+   `(completions-annotations ((t (:foreground ,outline-color))))
+   `(completions-common-part ((t (:foreground ,dank-cyan))))
+   `(completions-first-difference ((t (:foreground ,dank-cyan))))
+   `(completions-group-separator ((t (:foreground ,dank-gray :strike-through t))))
+   `(completions-group-title ((t (:foreground ,dank-cyan :weight bold))))
+   `(completions-highlight ((t (:inherit highlight))))
+   `(completion-preview-exact ((t (:foreground ,outline-color))))
+   `(lspmux-async-bar ((t (:background ,outline-color))))
+   `(lspmux-client-highlight-face ((t (:inherit lazy-highlight))))
+   `(lspmux-client-inlay-hint-face ((t (:foreground ,dank-green :slant italic))))
+
    ;; Mini-buffer customization
    `(minibuffer-prompt ((t (:foreground ,dank-cyan :weight bold))))
 
