@@ -268,8 +268,14 @@ preview-only 不弹菜单，只保留行内预览。")
 (defun iys/completion--menu-hooks ()
   '(prog-mode-hook text-mode-hook eshell-mode-hook comint-mode-hook))
 
+(defun iys/completion--keep-eshell-manual ()
+  "eshell 不自动弹 lspmux 菜单，保留 TAB/pcomplete 与手动 C-M-i。"
+  (when (derived-mode-p 'eshell-mode)
+    (setq-local lspmux-async-auto nil)))
+
 (defun iys/completion--enable-menu ()
   "打开 lspmux 菜单。hook 里不能直接放 mode 函数，否则会来回切换。"
+  (iys/completion--keep-eshell-manual)
   (lspmux-async-mode 1))
 
 (defun iys/completion--set-menu (enable auto)
@@ -282,6 +288,8 @@ preview-only 不弹菜单，只保留行内预览。")
   (dolist (buf (buffer-list))
     (with-current-buffer buf
       (when (derived-mode-p 'prog-mode 'text-mode 'eshell-mode 'comint-mode)
+        (when enable
+          (iys/completion--keep-eshell-manual))
         (lspmux-async-mode (if enable 1 -1))))))
 
 (defun iys--apply-completion-style (style)
