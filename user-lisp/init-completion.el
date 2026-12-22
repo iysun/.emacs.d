@@ -69,6 +69,19 @@
     (goto-char (point-max))
     (add-hook 'pre-command-hook #'iys/search--delete-seed nil t)))
 
+(defun iys/compile--setup-prompt ()
+  "编译提示开启 Vertico 补全；预填命令全选，直接输入即可换成别的命令。"
+  (iys/search--select-seed)
+  (setq-local completion-in-region-function #'consult-completion-in-region)
+  (setq-local completion-preview-overlay-priority 1200)
+  (completion-preview-mode 1))
+
+(defun iys/compile ()
+  "`compile'，但预填的命令全选，并在提示里提供补全菜单与行内预览。"
+  (interactive)
+  (minibuffer-with-setup-hook #'iys/compile--setup-prompt
+    (call-interactively #'compile)))
+
 ;; 下面每个 wrapper 都让 M-s 开头的搜索带上光标处内容，并在 minibuffer 里全选
 (defun iys/consult-line (&optional arg)
   "`consult-line'，带光标处内容作为初始输入。"
@@ -211,6 +224,10 @@ emacs-lisp 没有语言服务器。菜单和灰字预览都读这份列表，不
 
 其它 buffer 只用本地词。LSP 候选在 `lspmux-async' 的菜单里，不走这条同步 capf。"
   (cond
+   ((minibufferp)
+    (if (eq (current-local-map) minibuffer-local-shell-command-map)
+        (cl-remove-if-not #'functionp completion-at-point-functions)
+      iys/completion-preview-capfs))
    ((derived-mode-p 'eshell-mode)
     (append (list #'cape-history #'iys/completion-preview--eshell-pcomplete)
             iys/completion-preview-capfs))

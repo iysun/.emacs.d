@@ -92,6 +92,7 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 打开文件不自动跑 ctags（`lspmux-client-auto-index` 为 nil，已有缓存在保存时增量更新）；要重建用 `SPC c` = `iys/lspmux-index`。
 `gh` 有 lspmux 连接时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）。没有服务器时是 `iys/doc-at-point`（`init-base.el`）：首次用内置 `eldoc` 弹文档，窗口已开时再按一次跳进去。`gd` 同样：有服务器走 lspmux，否则 xref。`repeat-mode` 已启用，`M-.` 绑定 `repeat` 重复上一条命令。
 `lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：`init-lsp.el` load submodule 里的 `emacs/lspmux-client.el` 连 PATH 上的 `lspmux`（Rust 端由 `cargo install --path vendor/lspmux --bin lspmux` 装）。`iys/lspmux-config` 保持 `nil`，不叠语言表。`shfmt` 在 lspmux 内置表里。某台机器要不要 `jdtls`、JDK 路径是什么，写那台机器的用户配置（`[[language]]` 和 `[[server]]` 一起写）。Emacs 不声明 `servers = ["jdtls"]`，否则没装的机器会关掉 Java 的 ctags。
+`C-c c` / `C-c C-c` = `iys/compile`（`init-completion.el`）：全选预填的 `compile-command`，直接输入即替换；shell 补全经 `consult-completion-in-region` 走 Vertico（TAB 进入递归 minibuffer 选参数），输入时另有 `completion-preview` 行内预览。
 
 ## 本机第三方程序
 
