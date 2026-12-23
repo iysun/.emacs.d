@@ -11,6 +11,7 @@
 /eln-cache
 /straight/
 /vendor/gix-diff/target/
+/tools/iys-hover-ui/target/
 /vendor/gix-diff/*.dll
 /vendor/gix-diff/*.so
 **/*.elc
