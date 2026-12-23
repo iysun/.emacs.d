@@ -1,6 +1,6 @@
 ;;; init-gix-status.el --- Git status views, dired and marginalia integration -*- lexical-binding: t; -*-
 
-(require 'init-gix-diff)
+(require 'iys-gix-diff)
 (require 'seq)
 
 (defgroup iys/gix-status nil

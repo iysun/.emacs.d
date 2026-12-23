@@ -2,19 +2,19 @@
 
 `lspmux` 拉起的上游语言服务器汇总。配置入口：`user-lisp/init-lsp.el`。
 
-Emacs 侧是 lspmux 自带的 `lspmux-client`（`vendor/lspmux/emacs/`，不依赖 eglot）：
+Emacs 侧是 lspmux 自带的 `lspmux-client`（`vendor/editor-toolkit/emacs/`，不依赖 eglot）：
 每个项目根只连一个 `lspmux`，下面各上游由 mux 按 languageId 懒拉起，仍要在 PATH 上
 （mux 按 argv 拉子进程，不负责安装）。
 
 ## lspmux（唯一入口）
 
-- **源码**：本仓 submodule `vendor/lspmux`（`iysun/lspmux`）
-- **安装**：`cargo install --path vendor/lspmux --bin lspmux`
+- **源码**：本仓 submodule `vendor/editor-toolkit`（`iysun/editor-toolkit`）
+- **安装**：`make -C vendor/editor-toolkit`
 - **验证**：`lspmux --help`
-- **更新**：lspmux `main` 推送后 `git submodule update --remote vendor/lspmux`，再 `--force` 重装
+- **更新**：lspmux `main` 推送后 `git submodule update --remote vendor/editor-toolkit`，再 `--force` 重装
 - **触发**：`init-lsp.el` 的 `iys/lsp-modes`，每条 hook 上挂 `lspmux-client-ensure`
 - **生命周期**：项目里打开第一个托管 buffer 时连；最后一个关掉后空闲 60 秒（`lspmux-client-autoshutdown-delay`）自动退出
-- **行为**：`vendor/lspmux/docs/design.md`。配置片段见 `vendor/lspmux/README.md`。
+- **行为**：`vendor/editor-toolkit/docs/design.md`。配置片段见 `vendor/editor-toolkit/README.md`。
 - **本仓怎么接**：`iys/lspmux-config` 保持 `nil`。Emacs 只决定哪些 mode 连上 lspmux。`shfmt` 在内置表里。Java 仍连 lspmux；用不用 `jdtls` 由该机器的用户配置决定。没写 `[[language]] id = "java"` 时走 ctags。
 
 ## Go — gopls

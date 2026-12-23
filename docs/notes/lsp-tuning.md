@@ -10,7 +10,7 @@
   document highlight、inlay hints、格式化、code action、rename、xref 后端。
 - `lspmux-async.el`：补全菜单、hover、定义/引用/类型定义跳转。只发 `lspmux/*` 通知，不等应答。
 
-两份都直接 `load` 自 submodule（`vendor/lspmux/emacs/`），与 Rust 端同一个提交，
+两份都直接 `load` 自 submodule（`vendor/editor-toolkit/emacs/`），与 Rust 端同一个提交，
 所以升级 lspmux 时 Emacs 侧和二进制要一起动。接法见 [../lsp-servers.md](../lsp-servers.md)。
 
 ## ⚠ `treesit-enabled-modes` 必须用 `setopt`，`setq` 静默失效

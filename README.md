@@ -14,18 +14,18 @@
   `user-lisp/gcmh/` 同理内联了 `gcmh`。
 - **`user-lisp/eshell-syntax-highlighting/`**：vendored 的 eshell 语法高亮，带 `executable-find`
   缓存补丁；不再从 ELPA 安装。
-- **`vendor/lspmux`**：lspmux 源码（git submodule）。Emacs 侧 `lspmux-client` / `lspmux-async`
-  也从这里 `load`，不依赖 eglot。克隆要带 `--recurse-submodules`，
-  再 `cargo install --path vendor/lspmux --bin lspmux`。
+- **`vendor/editor-toolkit`**：Rust 增强 monorepo（git submodule：lspmux、gix-diff、iys-hover-ui），
+  同时维护全部 Emacs 胶水 Lisp（`emacs/lspmux-client.el`、`lspmux-async.el`、`iys-gix-diff.el`、
+  `iys-hover-ui.el`）。克隆要带 `--recurse-submodules`，再 `make -C vendor/editor-toolkit`。
 
 ```sh
 git clone --recurse-submodules https://github.com/iysun/.emacs.d.git ~/.emacs.d
-cargo install --path ~/.emacs.d/vendor/lspmux --bin lspmux
+make -C ~/.emacs.d/vendor/editor-toolkit
 emacs                 # 启动
 ```
 
 已有克隆补 submodule：`git submodule update --init --recursive`。钉新版本：lspmux 推送到 `main` 后，
-`git submodule update --remote vendor/lspmux`，再 `cargo install --path vendor/lspmux --bin lspmux --force`。
+`git submodule update --remote vendor/editor-toolkit`，再 `make -C vendor/editor-toolkit`。
 
 ## 常用命令
 

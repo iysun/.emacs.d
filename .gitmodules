@@ -1,4 +1,4 @@
-[submodule "vendor/lspmux"]
-	path = vendor/lspmux
-	url = https://github.com/iysun/lspmux.git
+[submodule "vendor/editor-toolkit"]
+	path = vendor/editor-toolkit
+	url = https://github.com/iysun/editor-toolkit.git
 	branch = main

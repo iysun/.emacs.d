@@ -13,8 +13,8 @@
 (defvar lspmux-client-workspace-configuration)
 
 ;; 客户端和协议一起钉在 submodule 里。路径只相对这份配置。
-(load (expand-file-name "vendor/lspmux/emacs/lspmux-client" user-emacs-directory))
-(load (expand-file-name "vendor/lspmux/emacs/lspmux-async" user-emacs-directory))
+(require 'lspmux-client)
+(require 'lspmux-async)
 
 (defun iys/lsp-definition ()
   "跳到定义。有 lspmux 连接时发通知，否则走 xref。"

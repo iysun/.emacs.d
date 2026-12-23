@@ -4,6 +4,9 @@
 (when (file-exists-p custom-file)
   (load custom-file))
 
+(add-to-list 'load-path
+             (expand-file-name "vendor/editor-toolkit/emacs" user-emacs-directory))
+
 (require 'package)
 (require 'init-mirrors)
 ;; ⚠ 用 package--activated 判（quickstart 下 package--initialized 仍是 nil）
@@ -66,7 +69,7 @@
 (require 'init-completion)
 (require 'init-dired)
 (require 'init-git)
-(require 'init-gix-diff)
+(require 'iys-gix-diff)
 (require 'init-gix-vc)
 (require 'init-gix-blame)
 (require 'init-gix-status)
@@ -82,7 +85,7 @@
 (require 'evil-extra)
 (require 'init-keymaps)
 (require 'init-lsp)
-(require 'init-hover-ui)
+(require 'iys-hover-ui)
 (require 'init-format)
 (require 'init-navigation)
 (require 'init-isearch-pinyin)

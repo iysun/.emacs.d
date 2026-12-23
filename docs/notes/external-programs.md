@@ -48,10 +48,10 @@ M-x iys/check-external-programs
 
 Emacs 只连 `lspmux`。打开某种语言时 mux 才拉对应上游；上游仍要在 PATH 上（mux 按 argv 拉子进程，不负责安装）。
 
-`lspmux` 源码钉在本仓 `vendor/lspmux`（submodule）。装二进制：
+`lspmux` 源码钉在本仓 `vendor/editor-toolkit`（submodule）。装二进制：
 
 ```
-cargo install --path ~/.emacs.d/vendor/lspmux --bin lspmux
+make -C ~/.emacs.d/vendor/editor-toolkit
 ```
 
 日常开发仍在 `~/work/projects/lspmux`；推送后再更新 submodule SHA 并重装。

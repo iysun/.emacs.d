@@ -1,6 +1,6 @@
 ;;; init-gix-blame.el --- Side-by-side git blame view -*- lexical-binding: t; -*-
 
-(require 'init-gix-diff)
+(require 'iys-gix-diff)
 (require 'init-gix-vc)
 (require 'seq)
 
