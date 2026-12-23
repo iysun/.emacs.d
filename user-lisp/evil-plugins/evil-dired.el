@@ -9,6 +9,9 @@
   (evil-define-key 'normal dired-mode-map
     "j" 'dired-next-line
     "k" 'dired-previous-line
+    ;; Dired 自带 g/G 会遮住 Evil motion 的 gg/G，这里补回标准跳转。
+    "gg" 'evil-goto-first-line
+    "G" 'evil-goto-line
     [mouse-2] 'dired-mouse-find-file-other-window
     [follow-link] 'mouse-face
     "#" 'dired-flag-auto-save-files
