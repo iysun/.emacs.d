@@ -5,6 +5,8 @@
 (declare-function lspmux-async-next "lspmux-async")
 (declare-function lspmux-async-prev "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
+(declare-function eglot-completion-at-point "eglot")
+(defvar iys/lspmux-available-p)
 
 (progn
   (setq completion-styles '(orderless basic))
@@ -175,7 +177,7 @@
 (add-to-list 'completion-at-point-functions #'cape-abbrev)
 
 ;; 不直接用全局 completion-at-point-functions：里面还有 elisp/abbrev，顺序也不是预览要的。
-;; LSP 候选走 lspmux 仓库里的 `lspmux-async' 菜单，不进这条同步 capf。
+;; LSP 候选走 lspmux 仓库里的 `lspmux-async' 菜单，不进这条同步 capf；无 lspmux 时才在这里补 eglot。
 (defvar iys/completion-preview-capfs
   (list #'cape-dabbrev #'cape-keyword #'cape-file)
   "行内预览用的本地 capf。")
@@ -221,7 +223,7 @@ comint 不加 pcomplete：那边的命令补全同样要扫 PATH，坑一样，�
 emacs-lisp 没有语言服务器。菜单和灰字预览都读这份列表，不把
 `elisp-completion-at-point' 放进来的话，C-M-i 只能看到缓冲区里出现过的词。
 
-其它 buffer 只用本地词。LSP 候选在 `lspmux-async' 的菜单里，不走这条同步 capf。"
+其它 buffer 只用本地词。LSP 候选在 `lspmux-async' 的菜单里，不走这条同步 capf；没有 lspmux 时改用 `eglot-completion-at-point' 兜底。"
   (cond
    ((minibufferp)
     (if (eq (current-local-map) minibuffer-local-shell-command-map)
@@ -234,7 +236,12 @@ emacs-lisp 没有语言服务器。菜单和灰字预览都读这份列表，不
     (cons #'cape-history iys/completion-preview-capfs))
    ((derived-mode-p 'emacs-lisp-mode)
     (cons #'elisp-completion-at-point iys/completion-preview-capfs))
-   (t iys/completion-preview-capfs)))
+   (t
+    (if (and (boundp 'iys/lspmux-available-p)
+             (not iys/lspmux-available-p)
+             (fboundp 'eglot-completion-at-point))
+        (cons #'eglot-completion-at-point iys/completion-preview-capfs)
+      iys/completion-preview-capfs))))
 
 (defun iys/completion-preview--local-capfs (orig &rest args)
   "让 `completion-preview--update' 只看 `iys/completion-preview--capfs' 给出的列表。"
@@ -310,20 +317,25 @@ preview-only 不弹菜单，只保留行内预览。")
 
 (defun iys--apply-completion-style (style)
   "按 STYLE（auto/manual/preview-only）应用补全行为，对已打开的 buffer 立即生效。"
-  (pcase style
-    ('auto
-     (iys/completion--set-menu t t)
-     (iys/completion--set-preview-hooks nil)
-     (iys/completion--sync-preview-buffers nil))
-    ('manual
-     (iys/completion--set-menu t nil)
-     (iys/completion--set-preview-hooks t)
-     (iys/completion--sync-preview-buffers t))
-    ('preview-only
-     (iys/completion--set-menu nil nil)
-     (iys/completion--set-preview-hooks t)
-     (iys/completion--sync-preview-buffers t))
-    (_ (error "未知补全风格: %s" style))))
+  (let ((style (if (and (boundp 'iys/lspmux-available-p)
+                        (not iys/lspmux-available-p)
+                        (eq style 'auto))
+                   'manual
+                 style)))
+    (pcase style
+      ('auto
+       (iys/completion--set-menu t t)
+       (iys/completion--set-preview-hooks nil)
+       (iys/completion--sync-preview-buffers nil))
+      ('manual
+       (iys/completion--set-menu t nil)
+       (iys/completion--set-preview-hooks t)
+       (iys/completion--sync-preview-buffers t))
+      ('preview-only
+       (iys/completion--set-menu nil nil)
+       (iys/completion--set-preview-hooks t)
+       (iys/completion--sync-preview-buffers t))
+      (_ (error "未知补全风格: %s" style)))))
 
 (defun iys/switch-completion-style (style)
   "交互切换补全风格并持久化到 custom.el（仿 iys/switch-emacs-theme）。"

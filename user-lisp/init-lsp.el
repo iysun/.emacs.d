@@ -11,10 +11,83 @@
 (defvar lspmux-client-auto-index)
 (defvar lspmux-client-events-buffer-size)
 (defvar lspmux-client-workspace-configuration)
+(defvar lspmux-async-mode-map)
 
 ;; 客户端和协议一起钉在 submodule 里。路径只相对这份配置。
 (require 'lspmux-client)
 (require 'lspmux-async)
+
+(defun iys/lsp--program-available-p (program)
+  (and (stringp program)
+       (or (and (file-name-absolute-p program)
+                (file-executable-p program))
+           (executable-find program))))
+
+(defvar iys/lspmux-available-p
+  (and (iys/lsp--program-available-p lspmux-client-program) t)
+  "PATH 上是否有 lspmux；没有时退回内置 eglot。")
+
+(declare-function lspmux-async--color "lspmux-async" (face attr))
+(declare-function posframe-show "posframe")
+(declare-function posframe-hide "posframe")
+(declare-function posframe-poshandler-point-bottom-left-corner "posframe")
+(defvar lspmux-async-doc-width)
+(defvar lspmux-async-doc-rows)
+
+(defconst iys/lsp-hover-buffer " *iys-lsp-hover*")
+(defvar iys/lsp-hover--visible nil)
+
+(defun iys/lsp-hover--hide ()
+  "隐藏 hover posframe。"
+  (when (fboundp 'posframe-hide)
+    (ignore-errors (posframe-hide iys/lsp-hover-buffer)))
+  (setq iys/lsp-hover--visible nil))
+
+(defun iys/lsp-hover--pre-command ()
+  (when (and iys/lsp-hover--visible
+             (not (memq this-command '(iys/lsp-hover lspmux-async-hover))))
+    (iys/lsp-hover--hide)))
+
+(defun iys/lsp-hover--show (text)
+  "用 posframe 在光标旁显示 hover 文档 TEXT。"
+  (if (not (and (display-graphic-p) (require 'posframe nil t)))
+      (message "%s" text)
+    (with-current-buffer (get-buffer-create iys/lsp-hover-buffer)
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert text)
+        (goto-char (point-min)))
+      (setq-local truncate-lines nil
+                  word-wrap t)
+      (visual-line-mode 1))
+    (let ((bg (lspmux-async--color 'lspmux-async-default :background))
+          (fg (lspmux-async--color 'lspmux-async-default :foreground))
+          (border (or (lspmux-async--color 'lspmux-async-border :background)
+                      (lspmux-async--color 'border :background))))
+      (apply #'posframe-show
+             (append
+              (list iys/lsp-hover-buffer
+                    :position (point)
+                    :poshandler #'posframe-poshandler-point-bottom-left-corner
+                    :width lspmux-async-doc-width
+                    :max-height (1+ lspmux-async-doc-rows)
+                    :internal-border-width 1
+                    :accept-focus nil
+                    :override-parameters '((cursor-type . nil)
+                                           (no-accept-focus . t)))
+              (and (stringp bg) (list :background-color bg))
+              (and (stringp fg) (list :foreground-color fg))
+              (and (stringp border) (list :internal-border-color border)))))
+    (add-hook 'pre-command-hook #'iys/lsp-hover--pre-command)
+    (setq iys/lsp-hover--visible t)))
+
+(defun iys/lsp-hover--show-advice (orig text tick)
+  (if (or (fboundp 'iys-notify-show-doc) (fboundp 'iys-notify-show))
+      (funcall orig text tick)
+    (iys/lsp-hover--show text)))
+
+(with-eval-after-load 'lspmux-async
+  (advice-add 'lspmux-async--show-hover :around #'iys/lsp-hover--show-advice))
 
 (defun iys/lsp-definition ()
   "跳到定义。有 lspmux 连接时发通知，否则走 xref。"
@@ -42,6 +115,8 @@
 (declare-function lspmux-async--server "lspmux-async")
 (declare-function lspmux-async-definition "lspmux-async")
 (declare-function lspmux-async-hover "lspmux-async")
+(declare-function eglot-ensure "eglot")
+(declare-function eglot--guess-contact "eglot" (&optional interactive))
 (declare-function iys/doc-at-point "init-base")
 
 ;; ⚠ 必须 setopt（setq 不触发 defcustom 的 :set）；只有没有 maybe 路由的语言靠它才走 ts-mode
@@ -120,9 +195,27 @@
                            :timeout 120)
     (message "lspmux 已重建索引")))
 
-(dolist (modes iys/lsp-modes)
-  (dolist (m modes)
-    (when m (add-hook (intern (format "%s-hook" m)) 'lspmux-client-ensure))))
+(defun iys/lsp--eglot-server-available-p ()
+  (and buffer-file-name
+       (condition-case nil
+           (let ((contact (nth 3 (eglot--guess-contact))))
+             (cond
+              ((stringp contact) (iys/lsp--program-available-p contact))
+              ((consp contact) (iys/lsp--program-available-p (car contact)))))
+         (error nil))))
+
+(defun iys/lsp--eglot-ensure ()
+  (when (iys/lsp--eglot-server-available-p)
+    (eglot-ensure)))
+
+(if iys/lspmux-available-p
+    (dolist (modes iys/lsp-modes)
+      (dolist (m modes)
+        (when m (add-hook (intern (format "%s-hook" m)) 'lspmux-client-ensure))))
+  (require 'eglot)
+  (dolist (modes iys/lsp-modes)
+    (dolist (m modes)
+      (when m (add-hook (intern (format "%s-hook" m)) #'iys/lsp--eglot-ensure)))))
 
 ;; 没有 jsconfig 的 JS 文件，typescript-language-server 默认 checkJs 为假，
 ;; 未定义名字（如单独一行的 dsaf）不算诊断。打开之后才会报 Cannot find name。
@@ -134,8 +227,12 @@
         :implicitProjectConfiguration (:checkJs t)))
 
 (defun iys/lsp-complete ()
-  "手动触发补全（C-M-i）。走 lspmux 通知，不调用会阻塞的 `completion-at-point'。"
+  "手动触发补全（C-M-i）。lspmux 可用时走异步通知，否则走 `completion-at-point'。"
   (interactive)
-  (call-interactively #'lspmux-async-complete))
+  (if iys/lspmux-available-p
+      (call-interactively #'lspmux-async-complete)
+    (call-interactively #'completion-at-point)))
+
+(define-key lspmux-async-mode-map (kbd "C-M-i") #'iys/lsp-complete)
 
 (provide 'init-lsp)
