@@ -24,6 +24,9 @@
   (package-quickstart-refresh))
 (package-activate-all)
 
+;; 胶水 Lisp 在 submodule 的 emacs/ 下；自动字节编译早于 init.el，需提前加入 load-path。
+(add-to-list 'load-path (expand-file-name "vendor/editor-toolkit/emacs" user-emacs-directory))
+
 ;; ⚠ 收窄编译告警：延迟加载必然产生成片 free-vars/unresolved（真错误仍会暴露）
 (setq byte-compile-warnings '(not free-vars unresolved obsolete interactive-only lexical))
 
@@ -40,8 +43,8 @@
 
 (setq use-package-enable-imenu-support t)
 
-;; 交互会话优先 .elc；--batch 下用源码（避免陈旧字节码）
-(setq load-prefer-newer noninteractive)
+;; 源文件比 .elc 新时（git pull/编辑后）交互与 batch 均优先源码，避免陈旧字节码
+(setq load-prefer-newer t)
 
 (prefer-coding-system 'utf-8)
 
