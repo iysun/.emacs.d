@@ -82,7 +82,10 @@
     (setq iys/lsp-hover--visible t)))
 
 (defun iys/lsp-hover--show-advice (orig text tick)
-  (if (or (fboundp 'iys-notify-show-doc) (fboundp 'iys-notify-show))
+  (if (or (and (fboundp 'iys/hover-ui-available-p)
+               (iys/hover-ui-available-p))
+          (fboundp 'iys-notify-show-doc)
+          (fboundp 'iys-notify-show))
       (funcall orig text tick)
     (iys/lsp-hover--show text)))
 
@@ -230,7 +233,9 @@
   "手动触发补全（C-M-i）。lspmux 可用时走异步通知，否则走 `completion-at-point'。"
   (interactive)
   (if iys/lspmux-available-p
-      (call-interactively #'lspmux-async-complete)
+      (progn
+        (setq this-command 'lspmux-async-complete)
+        (call-interactively #'lspmux-async-complete))
     (call-interactively #'completion-at-point)))
 
 (define-key lspmux-async-mode-map (kbd "C-M-i") #'iys/lsp-complete)

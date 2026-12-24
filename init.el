@@ -85,6 +85,7 @@
 (require 'evil-extra)
 (require 'init-keymaps)
 (require 'init-lsp)
+(require 'iys-hover-ui)
 (require 'init-format)
 (require 'init-navigation)
 (require 'init-isearch-pinyin)
