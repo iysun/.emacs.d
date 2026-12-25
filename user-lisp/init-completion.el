@@ -37,7 +37,10 @@
   (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete)
   ;; RET 默认走 `minibuffer-complete-and-exit'，多候选且不是精确匹配时退不出；
   ;; 和 C-j 一样：接受当前候选并退出（无匹配时仍退出输入内容）
-  (keymap-set icomplete-minibuffer-map "RET" #'icomplete-force-complete-and-exit))
+  (keymap-set icomplete-minibuffer-map "RET" #'icomplete-force-complete-and-exit)
+  ;; C-RET / C-Enter：不采用候选，按输入框原文退出（如新建文件名恰好是已有文件前缀时）
+  (keymap-set icomplete-minibuffer-map "C-<return>" #'exit-minibuffer)
+  (keymap-set icomplete-minibuffer-map "C-RET" #'exit-minibuffer))
 (add-hook 'after-init-hook 'icomplete-vertical-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
