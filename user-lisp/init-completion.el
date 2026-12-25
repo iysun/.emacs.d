@@ -34,7 +34,10 @@
   (setq icomplete-scroll t)
   ;; TAB 默认走 `minibuffer-complete'，只补公共前缀，orderless 下多个候选时等于没反应；
   ;; 改成插入当前候选（和 vertico 的 TAB 一样），要别的候选先 C-n/C-p 再 TAB。
-  (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete))
+  (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete)
+  ;; RET 默认走 `minibuffer-complete-and-exit'，多候选且不是精确匹配时退不出；
+  ;; 和 C-j 一样：接受当前候选并退出（无匹配时仍退出输入内容）
+  (keymap-set icomplete-minibuffer-map "RET" #'icomplete-force-complete-and-exit))
 (add-hook 'after-init-hook 'icomplete-vertical-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
