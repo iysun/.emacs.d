@@ -13,6 +13,7 @@
   (evil-define-key 'normal 'global (kbd "SPC 5") ctl-x-5-map)
   (evil-define-key 'normal 'global (kbd "SPC p") project-prefix-map)
   (evil-define-key 'normal 'global (kbd "SPC t") tab-prefix-map)
+  (evil-define-key 'normal 'global (kbd "M-w") 'iys/copy-word-at-point)
   (evil-define-key 'normal 'global (kbd "gh") 'iys/doc-at-point)
 
   ;; ⚠ eshell-mode-map 每次进 mode 都重建，hook 须排在 first-time 钩子之后（depth 90）。
