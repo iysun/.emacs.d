@@ -8,6 +8,11 @@
   (evil-define-key 'normal 'global (kbd "M-.") 'repeat)
   (evil-define-key 'normal 'global (kbd "SPC f") 'iys/format-buffer)
   (evil-define-key 'normal 'global (kbd "SPC c") 'iys/lspmux-index)
+  ;; SPC 比 C-x 顺手：把 C-x 的常用子前缀整张挂到 SPC 下（SPC 4 f = C-x 4 f，SPC p g = C-x p g）
+  (evil-define-key 'normal 'global (kbd "SPC 4") ctl-x-4-map)
+  (evil-define-key 'normal 'global (kbd "SPC 5") ctl-x-5-map)
+  (evil-define-key 'normal 'global (kbd "SPC p") project-prefix-map)
+  (evil-define-key 'normal 'global (kbd "SPC t") tab-prefix-map)
   (evil-define-key 'normal 'global (kbd "gh") 'iys/doc-at-point)
 
   ;; ⚠ eshell-mode-map 每次进 mode 都重建，hook 须排在 first-time 钩子之后（depth 90）。
