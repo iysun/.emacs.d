@@ -31,7 +31,10 @@
 ;; 两项都只在 icomplete 加载后生效：空输入就列候选、超出可视行时滚动而不是循环。
 (with-eval-after-load 'icomplete
   (setq icomplete-show-matches-on-no-input t)
-  (setq icomplete-scroll t))
+  (setq icomplete-scroll t)
+  ;; TAB 默认走 `minibuffer-complete'，只补公共前缀，orderless 下多个候选时等于没反应；
+  ;; 改成插入当前候选（和 vertico 的 TAB 一样），要别的候选先 C-n/C-p 再 TAB。
+  (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete))
 (add-hook 'after-init-hook 'icomplete-vertical-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
