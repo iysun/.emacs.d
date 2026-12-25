@@ -100,11 +100,16 @@
     (call-interactively #'xref-find-definitions)))
 
 (defun iys/lsp-hover ()
-  "看光标处的文档。"
+  "看光标处的文档。hover 卡片已显示时再按一次复制文档。"
   (interactive)
-  (if (lspmux-async--server)
-      (call-interactively #'lspmux-async-hover)
-    (call-interactively #'iys/doc-at-point)))
+  (cond
+   ((and (fboundp 'iys/hover-ui-copy)
+         (bound-and-true-p iys/hover-ui--visible))
+    (iys/hover-ui-copy))
+   ((lspmux-async--server)
+    (call-interactively #'lspmux-async-hover))
+   (t
+    (call-interactively #'iys/doc-at-point))))
 
 ;; 子模块把 gd/M-./gh 绑死在 lspmux 上，没服务器就报「没有 LSP」；M-. 改回重复命令。
 (with-eval-after-load 'evil
@@ -123,6 +128,7 @@
 (declare-function eglot--guess-contact "eglot" (&optional interactive))
 (declare-function iys/doc-at-point "init-base")
 (declare-function iys/hover-ui-copy "iys-hover-ui")
+(defvar iys/hover-ui--visible)
 
 ;; ⚠ 必须 setopt（setq 不触发 defcustom 的 :set）；只有没有 maybe 路由的语言靠它才走 ts-mode
 ;; ⚠ 延迟到 startup hook：setopt 会载入 treesit 并生成 remap，占 init 时间
