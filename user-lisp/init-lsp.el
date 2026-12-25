@@ -111,7 +111,8 @@
   (evil-define-minor-mode-key 'normal 'lspmux-async-mode
     (kbd "gd") #'iys/lsp-definition
     (kbd "M-.") #'repeat
-    (kbd "gh") #'iys/lsp-hover))
+    (kbd "gh") #'iys/lsp-hover
+    (kbd "gy") #'iys/hover-ui-copy))
 
 (declare-function lspmux-async-complete "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
@@ -121,6 +122,7 @@
 (declare-function eglot-ensure "eglot")
 (declare-function eglot--guess-contact "eglot" (&optional interactive))
 (declare-function iys/doc-at-point "init-base")
+(declare-function iys/hover-ui-copy "iys-hover-ui")
 
 ;; ⚠ 必须 setopt（setq 不触发 defcustom 的 :set）；只有没有 maybe 路由的语言靠它才走 ts-mode
 ;; ⚠ 延迟到 startup hook：setopt 会载入 treesit 并生成 remap，占 init 时间
