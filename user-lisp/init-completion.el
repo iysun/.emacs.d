@@ -35,12 +35,9 @@
   ;; TAB 默认走 `minibuffer-complete'，只补公共前缀，orderless 下多个候选时等于没反应；
   ;; 改成插入当前候选（和 vertico 的 TAB 一样），要别的候选先 C-n/C-p 再 TAB。
   (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete)
-  ;; RET 默认走 `minibuffer-complete-and-exit'，多候选且不是精确匹配时退不出；
-  ;; 和 C-j 一样：接受当前候选并退出（无匹配时仍退出输入内容）
-  (keymap-set icomplete-minibuffer-map "RET" #'icomplete-force-complete-and-exit)
-  ;; C-RET / C-Enter：不采用候选，按输入框原文退出（如新建文件名恰好是已有文件前缀时）
-  (keymap-set icomplete-minibuffer-map "C-<return>" #'exit-minibuffer)
-  (keymap-set icomplete-minibuffer-map "C-RET" #'exit-minibuffer))
+  ;; C-RET / C-Enter：接受当前候选并退出（等同 C-j）；RET 仍走内置 `minibuffer-completion-exit'
+  (keymap-set icomplete-minibuffer-map "C-<return>" #'icomplete-force-complete-and-exit)
+  (keymap-set icomplete-minibuffer-map "C-RET" #'icomplete-force-complete-and-exit))
 (add-hook 'after-init-hook 'icomplete-vertical-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
