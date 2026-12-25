@@ -20,7 +20,7 @@ M-x iys/check-external-programs
 
 | 程序 | 用途 | 没有会怎样 |
 |------|------|------------|
-| `rg` | xref 搜索（`project-find-regexp`，`M-s r`） | xref 不走 ripgrep |
+| `rg` | xref 搜索（`project-find-regexp`，`C-x p g`） | xref 不走 ripgrep |
 | `fd` | fd-dired | 不装 fd-dired；文件查找弱一档。Debian 二进制常叫 `fdfind`，PATH 上要有名为 `fd` 的入口 |
 | `ctags` | Universal Ctags；lspmux 建/增量符号索引 | mux 的 tags 源没有索引（不写仓库 `tags` 文件） |
 | `shfmt` | lspmux 格式化 `sh-mode` | `SPC f` 报 formatter 错误 |

@@ -64,10 +64,7 @@
 (global-set-key (kbd "M-g t") 'iys/tab-line-ace-jump)
 (global-set-key (kbd "M-g p") 'project-switch-to-buffer)
 
-(global-set-key (kbd "M-s f") 'project-find-file)
-(global-set-key (kbd "M-s g") 'rgrep)
 (global-set-key (kbd "M-s G") 'vc-git-grep)
-(global-set-key (kbd "M-s r") 'project-find-regexp)
 (global-set-key (kbd "M-s s") 'iys/lsp-symbols)
 
 (global-set-key (kbd "C->") 'tab-line-switch-to-next-tab)

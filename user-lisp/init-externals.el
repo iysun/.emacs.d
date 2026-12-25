@@ -9,7 +9,7 @@
 
 (defconst iys/external-programs
   '((:bin "git" :class core :why "VC、eshell 提示符、`vc-git-grep'")
-    (:bin "rg" :class feature :why "xref 搜索（`project-find-regexp' / M-s r）")
+    (:bin "rg" :class feature :why "xref 搜索（`project-find-regexp' / C-x p g）")
     (:bin "fd" :class feature :why "fd-dired。Debian 二进制常叫 fdfind，PATH 上要有名为 fd 的入口")
     (:bin "ctags" :class feature :why "Universal Ctags；lspmux 建/增量符号索引（不写仓库 tags 文件）")
     (:bin "shfmt" :class feature :why "lspmux 格式化 shellscript（sh-mode）")
