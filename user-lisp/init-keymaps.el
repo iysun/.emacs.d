@@ -23,6 +23,9 @@
 
 (global-set-key (kbd "C-c w") 'iys/copy-word-at-point)
 
+;; `select-enable-clipboard' 为 nil（普通 kill 不碰系统剪贴板）；C-S-v 显式从系统剪贴板粘贴（含 minibuffer）
+(global-set-key (kbd "C-S-v") 'clipboard-yank)
+
 (global-set-key (kbd "M-.") 'repeat)
 
 (global-set-key (kbd "M-k") 'mc/mark-previous-like-this)
