@@ -38,16 +38,6 @@
 
 (setq register-preview-delay 0.5)
 
-;; ---- 搜索种子：单行选区优先，否则取光标处内容 ----
-(defun iys/search-seed (&optional thing)
-  "单行选区 → 选区文本；否则 → 光标处的 THING（默认 symbol）。"
-  (cond
-   ((use-region-p)
-    (let ((beg (region-beginning)) (end (region-end)))
-      (when (= (line-number-at-pos beg) (line-number-at-pos end))
-        (string-trim (buffer-substring-no-properties beg end)))))
-   (t (thing-at-point (or thing 'symbol) t))))
-
 (defun iys/search--delete-seed ()
   "种子仍整段选中时，DEL/Delete 删掉整段而不是一个字符。"
   (when (and (use-region-p)

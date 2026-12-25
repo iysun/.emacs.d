@@ -10,6 +10,19 @@
   (interactive)
   (capitalize-word -1))
 
+(defun iys/copy-word-at-point ()
+  "把光标下的词/符号复制到 kill-ring 和系统剪贴板。"
+  (interactive)
+  (let ((word (or (thing-at-point 'symbol t)
+                  (thing-at-point 'word t))))
+    (unless word
+      (user-error "光标下没有词"))
+    (let ((select-enable-clipboard t))
+      (kill-new word))
+    (message "Copied: %s" word)))
+
+(global-set-key (kbd "C-c w") 'iys/copy-word-at-point)
+
 (global-set-key (kbd "M-.") 'repeat)
 
 (global-set-key (kbd "M-k") 'mc/mark-previous-like-this)
