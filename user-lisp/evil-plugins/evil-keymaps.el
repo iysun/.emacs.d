@@ -15,7 +15,7 @@
     (evil-define-key 'insert eshell-mode-map (kbd "<return>") 'eshell-send-input)
     (evil-define-key 'insert eshell-mode-map (kbd "C-p") 'eshell-previous-matching-input-from-input)
     (evil-define-key 'insert eshell-mode-map (kbd "C-n") 'eshell-next-matching-input-from-input)
-    (evil-define-key 'insert eshell-mode-map (kbd "C-r") 'consult-history)
+    (evil-define-key 'insert eshell-mode-map (kbd "C-r") 'eshell-previous-matching-input)
     (evil-normalize-keymaps))
   (add-hook 'eshell-mode-hook #'iys/eshell--evil-insert-keys 90)
 

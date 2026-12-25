@@ -323,7 +323,7 @@
    `(flycheck-fringe-warning ((t (:foreground ,dank-yellow))))
    `(flycheck-fringe-info ((t (:foreground ,dank-blue))))
 
-   ;; Completions (vertico / lspmux async menu)
+   ;; Completions (icomplete-vertical / lspmux async menu)
    `(tooltip ((t (:background ,surface-container :foreground ,on-surface))))
    `(completions-annotations ((t (:foreground ,outline-color))))
    `(completions-common-part ((t (:foreground ,dank-cyan))))

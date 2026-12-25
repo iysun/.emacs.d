@@ -20,10 +20,8 @@
     multiple-cursors
     nerd-icons
     popper
-    consult
     marginalia
     orderless
-    vertico
     cape
     yasnippet
     pinyinlib

@@ -100,7 +100,7 @@
   (setq recentf-auto-cleanup 'never)
   )
 
-;; ⚠ C-x b 已绑 consult-buffer、不读此 frame 参数，看不到变化属预期
+;; ⚠ `buffer-predicate' 只影响 `other-buffer'（C-x b = `switch-to-buffer' 的默认 buffer），候选列表仍列出所有 buffer
 (defvar iys/buffer-allow-names '("*compilation*" "*eshell*")
   "即使以 * 开头，也允许出现在 `other-buffer' 候选里的 buffer 名。")
 

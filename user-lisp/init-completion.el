@@ -27,19 +27,16 @@
 
 (add-hook 'after-init-hook 'marginalia-mode)
 
-(with-eval-after-load 'vertico
-  (setq vertico-cycle t))
-(add-hook 'after-init-hook 'vertico-mode)
+;; 内置 icomplete-vertical-mode 当 minibuffer 补全界面（原先 vertico 的位置）。
+;; 两项都只在 icomplete 加载后生效：空输入就列候选、超出可视行时滚动而不是循环。
+(with-eval-after-load 'icomplete
+  (setq icomplete-show-matches-on-no-input t)
+  (setq icomplete-scroll t))
+(add-hook 'after-init-hook 'icomplete-vertical-mode)
 
 (add-hook 'after-init-hook 'which-key-mode)
 
-(progn
-  (advice-add #'register-preview :override #'consult-register-window)
-  (setq register-preview-delay 0.5)
-  (setq xref-show-xrefs-function #'consult-xref
-        xref-show-definitions-function #'consult-xref)
-  (setq consult-narrow-key ",")
-  )
+(setq register-preview-delay 0.5)
 
 ;; ---- 搜索种子：单行选区优先，否则取光标处内容 ----
 (defun iys/search-seed (&optional thing)
@@ -71,9 +68,8 @@
     (add-hook 'pre-command-hook #'iys/search--delete-seed nil t)))
 
 (defun iys/compile--setup-prompt ()
-  "编译提示开启 Vertico 补全；预填命令全选，直接输入即可换成别的命令。"
+  "编译提示预填命令全选，直接输入即可换成别的命令。"
   (iys/search--select-seed)
-  (setq-local completion-in-region-function #'consult-completion-in-region)
   (setq-local completion-preview-overlay-priority 1200)
   (completion-preview-mode 1))
 
@@ -84,66 +80,79 @@
     (call-interactively #'compile)))
 
 ;; 下面每个 wrapper 都让 M-s 开头的搜索带上光标处内容，并在 minibuffer 里全选
-(defun iys/consult-line (&optional arg)
-  "`consult-line'，带光标处内容作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-line (iys/search-seed) (and arg t))))
+(defun iys/occur (regexp)
+  "`occur'，带光标处内容作为初始输入。"
+  (interactive
+   (list (minibuffer-with-setup-hook #'iys/search--select-seed
+           (read-string "List lines matching regexp: "
+                        (iys/search-seed) 'regexp-history))))
+  (occur regexp))
 
-(defun iys/consult-line-multi (&optional query)
-  "`consult-line-multi'，带光标处内容作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-line-multi query (iys/search-seed))))
+(defun iys/multi-occur (bufregexp regexp)
+  "`multi-occur-in-matching-buffers'：先按 BUFREGEXP 筛 buffer，再列出匹配 REGEXP 的行。"
+  (interactive
+   (list (read-regexp "Buffer name regexp: ")
+         (minibuffer-with-setup-hook #'iys/search--select-seed
+           (read-string "List lines matching regexp: "
+                        (iys/search-seed) 'regexp-history))))
+  (multi-occur-in-matching-buffers bufregexp regexp t))
 
-(defun iys/consult-ripgrep (&optional dir)
-  "`consult-ripgrep'，带光标处内容作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-ripgrep dir (iys/search-seed))))
+(defun iys/locate (search-string)
+  "`locate'，优先用光标处的文件名作为初始输入。"
+  (interactive
+   (list (minibuffer-with-setup-hook #'iys/search--select-seed
+           (read-string "Locate: "
+                        (or (iys/search-seed 'filename) (iys/search-seed))))))
+  (locate search-string))
 
-(defun iys/consult-grep (&optional dir)
-  "`consult-grep'，带光标处内容作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-grep dir (iys/search-seed))))
+(defun iys/keep-lines (regexp)
+  "`keep-lines'，带光标处内容作为初始输入。"
+  (interactive
+   (list (minibuffer-with-setup-hook #'iys/search--select-seed
+           (read-string "Keep lines matching regexp: "
+                        (iys/search-seed) 'regexp-history))))
+  (keep-lines regexp))
 
-(defun iys/consult-git-grep (&optional dir)
-  "`consult-git-grep'，带光标处内容作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-git-grep dir (iys/search-seed))))
+(defvar-local iys/focus-lines--overlays nil
+  "本 buffer 里 `iys/focus-lines' 建的隐藏行 overlay。")
 
-(defun iys/consult-fd (&optional dir)
-  "`consult-fd'，优先用光标处的文件名作为初始输入。"
-  (interactive "P")
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-fd dir (or (iys/search-seed 'filename) (iys/search-seed)))))
+(defun iys/focus-lines--reveal ()
+  "删掉 `iys/focus-lines' 建的 overlay。"
+  (mapc #'delete-overlay iys/focus-lines--overlays)
+  (setq iys/focus-lines--overlays nil))
 
-(defun iys/consult-locate (&optional initial)
-  "`consult-locate'，优先用光标处的文件名作为初始输入。"
-  (interactive)
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-locate (or initial (iys/search-seed 'filename) (iys/search-seed)))))
+(defun iys/focus-lines (regexp)
+  "只显示匹配 REGEXP 的行（overlay 隐藏其余行，不改 buffer）。空输入恢复全部。"
+  (interactive
+   (list (minibuffer-with-setup-hook #'iys/search--select-seed
+           (read-string (if iys/focus-lines--overlays
+                            "Focus lines (empty reveals all): "
+                          "Focus lines: ")
+                        (iys/search-seed) 'regexp-history))))
+  (iys/focus-lines--reveal)
+  (if (string-empty-p regexp)
+      (message "All lines shown")
+    (save-excursion
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((beg (point))
+               (line-end (line-end-position))
+               (next (min (point-max) (1+ line-end)))
+               (text (buffer-substring-no-properties beg line-end)))
+          (goto-char next)
+          (unless (string-match-p regexp text)
+            (let ((ov (make-overlay beg next)))
+              (overlay-put ov 'invisible t)
+              (push ov iys/focus-lines--overlays))))))))
 
-(defun iys/consult-keep-lines ()
-  "`consult-keep-lines'，带光标处内容作为初始输入。"
-  (interactive)
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-keep-lines
-     (lambda (pattern cands)
-       (consult--completion-filter-dispatch pattern cands 'consult-location 'highlight))
-     (iys/search-seed))))
-
-(defun iys/consult-focus-lines ()
-  "`consult-focus-lines'，带光标处内容作为初始输入。"
-  (interactive)
-  (minibuffer-with-setup-hook #'iys/search--select-seed
-    (consult-focus-lines
-     (lambda (pattern cands)
-       (consult--completion-filter-dispatch pattern cands 'consult-location 'highlight))
-     nil
-     (iys/search-seed))))
+(defun iys/isearch-history (string)
+  "从 isearch 历史补全选一条，直接开始增量搜索。"
+  (interactive
+   (list (completing-read "Isearch history: "
+                          (delete-dups (append regexp-search-ring search-ring))
+                          nil nil)))
+  (isearch-forward nil 1)
+  (isearch-yank-string string))
 
 ;; 本地词和 LSP 进同一份菜单。capf 列表与灰字预览相同，不含 eglot。
 (defvar lspmux-async-local-capfs)

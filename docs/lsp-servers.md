@@ -58,12 +58,12 @@ gopls 安装到 `$GOPATH/bin`（默认 `~/go/bin`），确保该目录在 `PATH`
 
 | 命令 | 说明 |
 |---|---|
-| `C-M-i` | 补全（`iys/lsp-complete` → `lspmux-async-complete`，菜单异步弹出） |
+| `C-M-i` | 补全（`iys/lsp-complete` → `lspmux-async-complete`；没有 lspmux 时 `completion-at-point`） |
 | `gd` | 跳定义（`iys/lsp-definition`：有连接走 `lspmux-async-definition`，否则 xref） |
 | `gD` | 类型定义 |
 | `gR` / `M-?` | 查引用 |
 | `gh` | 悬停文档（`iys/lsp-hover`，出在通知面板；再按一次落到普通窗口） |
-| `M-s s` | 工作区符号（`iys/lsp-symbols`；服务器不支持 `workspaceSymbolProvider` 时退化为 `xref-find-apropos`） |
+| `M-s s` | 工作区符号（`iys/lsp-symbols` → 内置 `xref-find-apropos`，走 lspmux-client 的 xref 后端，结果进 `*xref*`） |
 | `C-c l a` / `C-c l R` | code action / rename |
 | `C-c l f` / `C-c l F` | 格式化 buffer / region（`SPC f` 同 `C-c l f`） |
 | `C-c l n` / `C-c l p` / `C-c l l` | 诊断：下一个 / 上一个 / 列表（flymake） |

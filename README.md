@@ -1,7 +1,7 @@
 # .emacs.d
 
 个人 Emacs 配置（Emacs Lisp），模块化；Windows 与 Linux 都在用，macOS 分支未经验证。
-以 evil 为核心，配 vertico/consult 补全栈、lspmux（Emacs 侧 `lspmux-client` + 异步补全菜单）、内置 VC、自维护主题等。
+以 evil 为核心，补全用内置 `icomplete-vertical-mode`（配 orderless/marginalia/cape），再配 lspmux（Emacs 侧 `lspmux-client` + 异步补全菜单）、内置 VC、自维护主题等。
 
 ## 结构
 

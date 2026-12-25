@@ -9,8 +9,8 @@
 
 ## 新机器首次安装的签名校验兜底
 
-新机器本地还没有 GnuPG keyring 时，GNU ELPA 已签名包（compat 等）会因
-"No public key" 安装失败，并连累依赖它们的 consult/vertico/corfu 等。
+新机器本地还没有 GnuPG keyring 时，GNU ELPA 已签名包（compat、orderless、cape 等）会因
+"No public key" 安装失败，并连累依赖它们的包。
 
 `early-init.el` 的处理：**仅当**本地没有 `elpa/gnupg/pubring.kbx` 时关闭 `package-check-signature`；
 一旦机器有了 keyring（如已导入 GNU ELPA 公钥）仍按默认校验。

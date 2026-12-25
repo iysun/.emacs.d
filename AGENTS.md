@@ -43,8 +43,8 @@
 | `user-lisp/tab-line/init-tab-line.el` | tab-line 实现本体，`(provide 'init-tab-line)`。⚠ 特意不叫 `tab-line.el`：user-lisp 会把子目录**前置**到 load-path，叫 `tab-line.el` 会盖住内置库。整条 bar 用正文底色，选中标签底边一条 accent 线；不装 centaur-tabs 本身（启动约 2.2s） |
 | `user-lisp/eshell-prompt/init-eshell-prompt.el` | eshell 提示符实现本体，由 `init-term.el` `require` |
 | `user-lisp/eshell-syntax-highlighting/` | **vendored** 的 `eshell-syntax-highlighting`（GPLv3，上游 20241222.2030），本地补丁给 `executable-find` 加缓存；由 `init-term.el` 的 `eshell-mode-hook` 加载。见其 `README.md` |
-| `user-lisp/lsp-symbols/init-lsp-symbols.el` | LSP `workspace/symbol` 搜索（consult 界面、按 SymbolKind 窄化、预览跳转），由 `init-lsp.el` `require`，命令 `iys/lsp-symbols` 绑在 `M-s s`；没有支持 `workspaceSymbolProvider` 的 lspmux 连接时退化为 `xref-find-apropos` |
-| `user-lisp/init-term.el` | 终端：eshell 全套（语法高亮用 vendored 的 `eshell-syntax-highlighting`，缓存 `executable-find`）+ ghostel（libghostty 终端，`C-c t` = `ghostel`、`C-x p t` = `ghostel-project`，shell 在 Windows 下为 `pwsh`，其余平台沿用 `$SHELL`）。⚠ Windows 走 ConPTY，原生模块与 `conpty.dll`/`OpenConsole.exe` 放 `var/ghostel/`（留包目录会被 MELPA 升级整目录替换删掉）；eshell 可视命令与 comint 输出解析也接 ghostel（`eshell-load-hook` / `comint-mode-hook` 上挂 mode，另有 `eshell/v` 内置命令）；evil 状态定为 `emacs`（insert/normal 键位会抢 C-a/C-e/C-k/C-u/C-p/C-n 和 ESC），semi-char 下这些键直通 shell，copy/line 模式各用自己键位，buffer 内关行号；`C-:` = `iys/ghostel-run`（当前目录新开 ghostel 跑命令，命令结束仍留在同一终端）；`consult-buffer` 里 ghostel 单独成组（窄化键 `t`） |
+| `user-lisp/lsp-symbols/init-lsp-symbols.el` | LSP `workspace/symbol` 搜索：`iys/lsp-symbols` 绑在 `M-s s`，走内置 `xref-find-apropos`（lspmux-client 的 xref 后端发请求，结果进 `*xref*`）；没有 xref 后端时报错提示 |
+| `user-lisp/init-term.el` | 终端：eshell 全套（语法高亮用 vendored 的 `eshell-syntax-highlighting`，缓存 `executable-find`）+ ghostel（libghostty 终端，`C-c t` = `ghostel`、`C-x p t` = `ghostel-project`，shell 在 Windows 下为 `pwsh`，其余平台沿用 `$SHELL`）。⚠ Windows 走 ConPTY，原生模块与 `conpty.dll`/`OpenConsole.exe` 放 `var/ghostel/`（留包目录会被 MELPA 升级整目录替换删掉）；eshell 可视命令与 comint 输出解析也接 ghostel（`eshell-load-hook` / `comint-mode-hook` 上挂 mode，另有 `eshell/v` 内置命令）；evil 状态定为 `emacs`（insert/normal 键位会抢 C-a/C-e/C-k/C-u/C-p/C-n 和 ESC），semi-char 下这些键直通 shell，copy/line 模式各用自己键位，buffer 内关行号；`C-:` = `iys/ghostel-run`（当前目录新开 ghostel 跑命令，命令结束仍留在同一终端） |
 | `user-lisp/init-dired.el` | dired 设置与 Git 状态标注：`dired-after-readin-hook` 给文件名加 `iys/gix-status` 前缀与 face，状态缓存见 `init-gix-status.el` |
 | `user-lisp/init-gix-blame.el` | 双 buffer 整文件 blame：`iys/gix-blame` / `iys/gix-blame-mode` 打开左侧 `*gix-blame: FILE*`（每行 hash/作者/相对时间/摘要，`iys/gix-blame-width` 控制窗口宽度）并保持右侧源文件可编辑；两窗口按行同步滚动/光标（`window-scroll-functions` + `post-command-hook`）；保存/空闲防抖后 worker 线程重算（旧请求取消/结果按 tick 丢弃）；含未提交行归因（`0000000`）。blame buffer 内 `RET/i` 看原生 VC commit log、`d/=` vc-diff、`l` 文件 log、`a/b` vc-annotate、`f` 该版本文件、`g` 刷新、`q` 关闭；源 buffer 用 `iys/gix-blame-vc-{diff,log,annotate,file-at-rev}` / `iys/gix-blame-show-commit`（未绑文件区快捷键） |
 | `user-lisp/init-gix-status.el` | **只读 status 数据层**：worker 线程异步取 `gix-diff-status-async`、`gix-diff-poll` 回调更新解析/缓存（`iys/gix-status-cache-ttl`，stale-while-revalidate）、`iys/gix-status-invalidate`；`iys/gix-status-update-hook` 通知 dired/vc-dir 重绘，marginalia `file` 注解集成。不再提供自定义 status buffer；交互式状态/暂存/提交统一用原生 `vc-dir`（`C-x v d` / `iys/gix-vc-dir`） |
@@ -94,7 +94,7 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 打开文件不自动跑 ctags（`lspmux-client-auto-index` 为 nil，已有缓存在保存时增量更新）；要重建用 `SPC c` = `iys/lspmux-index`。
 `gh` 有 lspmux 连接时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）；图形界面且 Rust helper 存在时经 `iys-hover-ui` 的 advice 在字符旁弹出独立浮窗（无 GUI 时回退 `message`）；补全列表（`lspmux-async-complete` 等触发）同样经该 helper 在独立浮窗渲染，UI/交互对齐 Corfu/Company（整行当前项、10 行、预选首项、M-n/M-p、不循环、翻页 10 行，点击候选行即接受）。没有服务器时是 `iys/doc-at-point`（`init-base.el`）：首次用内置 `eldoc` 弹文档，窗口已开时再按一次跳进去。`gd` 同样：有服务器走 lspmux，否则 xref。`repeat-mode` 已启用，`M-.` 绑定 `repeat` 重复上一条命令。
 `lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：`init-lsp.el` load submodule 里的 `emacs/lspmux-client.el` 连 PATH 上的 `lspmux`（Rust 端由 `make -C vendor/editor-toolkit` 装）。没有 `lspmux`（如没装 Rust、没跑 make）时 `iys/lspmux-available-p` 为 nil：不再挂 `lspmux-client-ensure`，改挂 `eglot-ensure`（仅当 Eglot 猜到的服务器程序实际可执行）；补全 C-M-i 走 `completion-at-point`，行内预览纳入 `eglot-completion-at-point`，`auto` 补全风格降级为 `manual`；`gd`/`gh` 仍走 `iys/lsp-definition` / `iys/lsp-hover` 的 xref/eldoc 分支。gix-diff 的动态模块不存在时 `iys/gix-diff--available-p` 本来就返回 nil，gutter/blame/status 全部自动关闭。`iys/lspmux-config` 保持 `nil`，不叠语言表。`shfmt` 在 lspmux 内置表里。某台机器要不要 `jdtls`、JDK 路径是什么，写那台机器的用户配置（`[[language]]` 和 `[[server]]` 一起写）。Emacs 不声明 `servers = ["jdtls"]`，否则没装的机器会关掉 Java 的 ctags。
-`C-c c` / `C-c C-c` = `iys/compile`（`init-completion.el`）：全选预填的 `compile-command`，直接输入即替换；shell 补全经 `consult-completion-in-region` 走 Vertico（TAB 进入递归 minibuffer 选参数），输入时另有 `completion-preview` 行内预览。
+`C-c c` / `C-c C-c` = `iys/compile`（`init-completion.el`）：全选预填的 `compile-command`，直接输入即替换；minibuffer 是本仓唯一的补全界面 `icomplete-vertical-mode`（`after-init-hook` 开，配 `orderless`/`marginalia`/`cape`），输入时另有 `completion-preview` 行内预览。没有 consult/vertico。
 
 ## 本机第三方程序
 
@@ -199,9 +199,9 @@ emacs                          # 真实 GUI，看 *Messages* / *Warnings*
 
 | 类别 | 形式 | 例子 |
 |------|------|------|
-| 交互命令 | `iys/<动词>-…` | `iys/switch-emacs-theme`、`iys/quit-window`、`iys/consult-line` |
+| 交互命令 | `iys/<动词>-…` | `iys/switch-emacs-theme`、`iys/quit-window`、`iys/lsp-symbols` |
 | 模块公开 API / 变量 / face / minor mode | `iys/<模块>-…` | `iys/gix-blame-mode`、`iys/tab-line-group-name-max`、`iys/ui-setup-bars` |
-| 模块内部实现 | `iys/<模块>--…` | `iys/ui--bg-of`、`iys/tab-line--group-buffers`、`iys/lsp--servers` |
+| 模块内部实现 | `iys/<模块>--…` | `iys/ui--bg-of`、`iys/tab-line--group-buffers`、`iys/search--select-seed` |
 | 全局内部实现（不属某模块） | `iys--…` | `iys--forward-whole-word`、`iys--savehist-strip-string`、`iys--mc-enter`、`iys--find-project-root` |
 | 用户选项 | `iys/<名>` | `iys/emacs-theme`、`iys/completion-style`、`iys/isearch-pinyin-min-length` |
 

@@ -40,7 +40,7 @@
 | `exec-path-from-shell` 裸 require | 小 | 删除（`-initialize` 本就注释，空载） |
 | `evil-collection-init`（无参） | ~0.18s | **保持**——现代版按 mode 延迟，并不慢（曾被误判为大头） |
 | `treesit-auto` 裸 require | ~0 | **保持**——在基线噪音内 |
-| corfu/vertico/consult/embark/cape… | 合计 ~0.4s | **保持**——多在 `after-init-hook` |
+| ~~corfu/vertico/consult/embark~~ | ~~合计 ~0.4s~~ | **已移除**（2026-12-25 删 consult/vertico，minibuffer 补全换内置 `icomplete-vertical-mode`）；orderless/marginalia/cape 保留，按需加载 |
 | ~~`magit`~~ | ~~require 要 ~4.6s~~ | **2026-10-10 已移除**：不再使用 magit，git 操作改用内置 VC（`C-x v d`） |
 
 ## package-quickstart（已采用）
@@ -59,7 +59,7 @@ package.el 会自动重建（`package--quickstart-maybe-refresh`），手工改 
 |----|------|------|
 | ~~global-diff-hl-mode~~ | ~~~0.40s~~ | **已移除**：`init-git.el` 明确不再引入 diff-hl，git 状态走内置 VC |
 | iys/use-emacs-theme（load-theme catppuccin） | 0.24s | 必需 |
-| vertico-mode | 0.12s | 必需（首个 minibuffer 命令要用） |
+| ~~vertico-mode~~ | ~~0.12s~~ | **2026-12-25 已移除**：换内置 `icomplete-vertical-mode`（`after-init-hook` 开） |
 | recentf-mode | 0.11s | 保持 |
 | global-corfu-mode / marginalia / winner / savehist | 各 <0.04s | 保持 |
 

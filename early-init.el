@@ -48,7 +48,7 @@
 
 (prefer-coding-system 'utf-8)
 
-;; ⚠ 子进程输出钉死 utf-8：consult-*grep 的 --null 输出含 NUL，undecided 探测会判成二进制、中文变八进制转义
+;; ⚠ 子进程输出钉死 utf-8：rg / grep --null 输出含 NUL，undecided 探测会判成二进制、中文变八进制转义
 (setq default-process-coding-system '(utf-8 . utf-8))
 
 ;; ⚠ 必须用绝对路径 load：user-lisp 的 load-path 要到更晚的启动阶段才建立

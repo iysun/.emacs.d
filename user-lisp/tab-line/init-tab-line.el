@@ -251,7 +251,7 @@ buffer tab 的场景已经超出人工数字母找 tab 的实用范围，不值�
 (add-hook 'after-save-hook #'iys/tab-line--sync-mode)
 
 (defun iys/tab-line--group-names ()
-  "当前所有 tab-line 分组名（按字母序去重），供 consult `?g' 源枚举。"
+  "当前所有 tab-line 分组名（按字母序去重），供 `iys/tab-line-select-group' 枚举。"
   (seq-sort #'string<
             (seq-uniq
              (mapcar #'iys/tab-line-buffer-group-by-project
@@ -262,15 +262,11 @@ buffer tab 的场景已经超出人工数字母找 tab 的实用范围，不值�
   (set-window-parameter nil 'tab-line-group group)
   (tab-line-force-update nil))
 
-(defvar iys/consult--source-tab-line-group
-  `( :name     "Tab Group"
-     :narrow   ?g
-     :items    ,#'iys/tab-line--group-names
-     :action   ,#'iys/tab-line-switch-group)
-  "consult-buffer 的 tab-line 分组切换源。")
-
-(with-eval-after-load 'consult
-  (add-to-list 'consult-buffer-sources 'iys/consult--source-tab-line-group 'append))
+(defun iys/tab-line-select-group (group)
+  "用 `completing-read' 选一个 tab-line 分组并切过去（`iys/tab-line-switch-group'）。"
+  (interactive
+   (list (completing-read "Tab group: " (iys/tab-line--group-names) nil t)))
+  (iys/tab-line-switch-group group))
 
 ;; ⚠ provide 名撞内置库 tab-line.el
 (provide 'init-tab-line)
