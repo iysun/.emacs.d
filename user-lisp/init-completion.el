@@ -31,6 +31,76 @@
 ;; minibuffer 补全界面用内置 icomplete-vertical-mode：
 ;; 空输入就列候选、超出可视行数时滚动；TAB 插入当前候选，C-RET 接受并退出，RET 走内置逻辑。
 (with-eval-after-load 'icomplete
+  (defun iys/completion--display-string (str)
+    "把 STR 转成单行显示串：省略空格对齐、去掉不可见文本，保留 string display 与 face。
+此口径参考 vertico--display-string：`:align-to' 只占一个空格，不参与列定位。"
+    (let ((pos 0) (end (length str)) chunks)
+      (while (< pos end)
+        (let* ((nextd (next-single-property-change pos 'display str end))
+               (disp (get-text-property pos 'display str)))
+          (cond
+           ((stringp disp)
+            (let ((copy (copy-sequence disp))
+                  (face (get-text-property pos 'face str)))
+              (when face
+                (add-face-text-property 0 (length copy) face t copy))
+              (push copy chunks)))
+           ((and (consp disp) (eq (car disp) 'space))
+            (push " " chunks)))
+          ;; 跳过 invisible 区间
+          (let ((p pos))
+            (while (< p nextd)
+              (let ((nexti (next-single-property-change p 'invisible str nextd)))
+                (unless (get-text-property p 'invisible str)
+                  (push (substring str p nexti) chunks))
+                (setq p nexti))))
+          (setq pos nextd)))
+      (if chunks (apply #'concat (nreverse chunks)) (copy-sequence str))))
+
+  (defun iys/completion--compact-annotation (suffix)
+    "整理 SUFFIX：去掉对齐/换行，压缩连续空白并保留 face 属性。"
+    (let* ((str (iys/completion--display-string suffix))
+           (out "") (i 0) (n (length str)) (prev-blank nil))
+      (while (< i n)
+        (let* ((ch (aref str i))
+               (blank (memq ch '(?\s ?\t ?\n ?\r))))
+          (if blank
+              (unless (or prev-blank (string-empty-p out))
+                (setq out (concat out " ")))
+            (setq out (concat out (substring str i (1+ i)))))
+          (setq prev-blank blank
+                i (1+ i))))
+      (if (and (not (string-empty-p out)) (eq (aref out (1- (length out))) ?\s))
+          (substring out 0 (1- (length out)))
+        out)))
+
+  (defun iys/completion--icomplete-flatten-align (result)
+    "让 icomplete 竖排的候选行保持单行。
+参考 vertico：剥离 `:align-to' 显示属性、压缩注释并按窗口宽度截断，避免
+marginalia 的绝对列对齐与 icomplete 自己的列填充叠加后撑破窗口折行。"
+    (when icomplete-vertical-mode
+      (let* ((win (or (active-minibuffer-window) (minibuffer-window)))
+             (width (if (and win (window-live-p win)) (window-body-width win) 80))
+             (prefix-indicator (if icomplete-vertical-render-prefix-indicator
+                                   (length icomplete-vertical-unselected-prefix-indicator)
+                                 0))
+             (max-prefix (apply #'max 0 (mapcar (lambda (e) (length (nth 1 e))) result)))
+             (max-comp (apply #'max 0 (mapcar (lambda (e) (length (car e))) result)))
+             (avail (- width prefix-indicator max-prefix max-comp 1)))
+        (dolist (entry result)
+          (let ((suffix (nth 2 entry)))
+            (when (stringp suffix)
+              (let ((flat (iys/completion--compact-annotation suffix)))
+                (when (> (length flat) avail)
+                  (setq flat (if (> avail 0)
+                                 (truncate-string-to-width flat avail nil nil "…")
+                               "")))
+                (setcar (cddr entry) flat)))))))
+    result)
+  (advice-add 'icomplete--augment :filter-return
+              #'iys/completion--icomplete-flatten-align)
+  (add-hook 'icomplete-minibuffer-setup-hook
+            (lambda () (when icomplete-vertical-mode (setq-local truncate-lines t))))
   (setq icomplete-show-matches-on-no-input t)
   (setq icomplete-scroll t)
   ;; TAB 默认走 `minibuffer-complete'，orderless 下多个候选时等于没反应；改成插入当前候选。
