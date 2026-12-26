@@ -118,6 +118,7 @@
     (kbd "gr")       'revert-buffer
     "gd"             'iys/dired-vc-dir
     "g="             'iys/dired-vc-root-diff
+    "gl"             'iys/dired-vc-root-log
     "J"   'dired-goto-file
     (kbd "gx")       'browse-url-of-dired-file
     [remap undo] 'dired-undo

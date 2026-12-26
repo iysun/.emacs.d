@@ -31,6 +31,16 @@
     (let ((default-directory root))
       (vc-root-diff nil t))))
 
+(defun iys/dired-vc-root-log ()
+  "查看当前 dired 条目所在 git 仓库的提交历史。"
+  (interactive)
+  (let ((root (iys/dired--git-root)))
+    (unless root
+      (user-error "当前条目不在 git 仓库中"))
+    (let ((default-directory root)
+          (current-prefix-arg nil))
+      (call-interactively #'vc-print-root-log))))
+
 (with-eval-after-load 'dired
   ;; ⚠ 虚拟 buffer 无真实目录可 revert，须跳过自动 revert
   (define-advice dired-buffer-stale-p (:before-while (&rest args) iys/dired--no-revert-in-virtual-a)
