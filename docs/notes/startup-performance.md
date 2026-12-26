@@ -13,7 +13,7 @@
 - `early-init.el` 用 `package-quickstart`（`var/package-quickstart.el`）+ `package-activate-all`，
   不再在启动时全量 `package-initialize`；包必须在 user-lisp 自动字节编译前激活。
 - 重包一律延迟加载：`use-package … :defer t`、`with-eval-after-load`、mode hook。
-  不 eager `require` `fd-dired`、`ghostel` 原生模块、LSP 客户端等。
+  不 eager `require` `ghostel` 原生模块、LSP 客户端等。
 - 快照过期不报错，由 `init.el` 的 `iys/check-quickstart-freshness` 检查
   `elpa/` 下包目录与 `*-autoloads.el` 的 mtime，早于快照就告警；手工改 `elpa/` 后用
   `M-x package-quickstart-refresh` 重建。

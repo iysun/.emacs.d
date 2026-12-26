@@ -37,9 +37,6 @@
 (require 'no-littering)
 (no-littering-theme-backups)
 
-(when (executable-find "fd")
-  (add-to-list 'iys/packages 'fd-dired))
-
 (dolist (package iys/packages)
   (eval `(use-package ,package :ensure t :defer t)))
 ;; yasnippet 由 lspmux-async 的 snippet 补全展开用（require 'yasnippet nil t），不在本仓代码里直接出现

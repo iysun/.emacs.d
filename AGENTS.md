@@ -218,9 +218,6 @@ emacs                          # 真实 GUI，看 *Messages* / *Warnings*
 - **新增模块**：在 `user-lisp/` 下建 `init-xxx.el`，文件末 `(provide 'init-xxx)`，并在 `init.el` 末尾 `(require 'init-xxx)`。入口只用 M-x 调用的函数加 `;;;###autoload`，不要写“别当死代码删”的注释。
 - **改完怎么验证**：批处理加载见 [.agent/run.md](.agent/run.md)；ERT 见 [.agent/test.md](.agent/test.md)；再启动真实 GUI 看 `*Messages*` / `*Warnings*`。
 - **本仓只有本人改**：`main` 可以 `--force-with-lease`（改正刚推上去的笔误、amend）。不要 force-push 别的仓库。
-- **别 eager `require` 会连带拉起重库的包**：例如 `fd-dired` 顶层 require `find-dired`/`ibuffer`/
-  `ibuf-ext`，`find-dired` 又拉起 `dired`——启动时 eager `(require 'fd-dired)` 实测多花 ~0.4s。
-  这类包用 `use-package … :defer t` 即可，命令靠 autoload，首次用时再加载。
 - **别碰** `elpa/`、`var/`、`etc/`、`custom.el`、`server/`；不要提交 `.elc` 或 `.user-lisp-autoloads.el`（已 gitignore）。
 - **运行期文件一律走 `var/` / `etc/`**（全量 profile 由 no-littering 统一收编）。新加的包若往仓库根写文件，
   先看 no-littering 有没有覆盖，没有就显式把它的路径指进 `var/`，别让根目录再长出运行期文件。
