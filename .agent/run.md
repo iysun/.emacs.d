@@ -10,13 +10,13 @@ Emacs 31 的 user-lisp 机制在 `--batch` 下不会自动生效（`init-file-us
 再加载 `early-init.el` + `init.el`。在仓库根目录执行：
 
 ```powershell
-emacs --batch `
-  --init-directory "$PWD" `
-  --eval '(dolist (d (list "user-lisp" "user-lisp/evil-plugins" "user-lisp/gcmh" "user-lisp/mode-line" "user-lisp/tab-line" "user-lisp/eshell-prompt" "user-lisp/eshell-syntax-highlighting" "user-lisp/lsp-symbols")) (add-to-list (quote load-path) (expand-file-name d user-emacs-directory)))' `
-  -l "$PWD\early-init.el" -l "$PWD\init.el" `
+emacs --batch --init-directory "$PWD" `
+  -l .agent/load-path.el -l early-init.el -l init.el `
   --eval '(princ "== CONFIG LOADED OK ==\n")' 2>&1 | Select-Object -Last 12
 Write-Output "EXIT=$LASTEXITCODE"
 ```
+
+`.agent/load-path.el` 统一维护 batch 模式的 load-path（新增 user-lisp 子目录只改它）。
 
 出现 `== CONFIG LOADED OK ==` 且 `EXIT=0`、无回退错误即视为通过。
 （注：末行必须用 `princ` 而非 `message`——`early-init.el` 设了 `inhibit-message t`，只靠
@@ -42,3 +42,4 @@ Write-Output "EXIT=$LASTEXITCODE"
 
 - 不要装/删包在 `elpa/`；不要改 `custom.el`。
 - `.elc` / `.user-lisp-autoloads.el` 由 user-lisp 机制自动产生且已 gitignore，勿手动提交；怀疑陈旧时删掉对应 `.elc`，下次启动按需重编。
+- ERT 测试见 [test.md](test.md)（`tests/run-tests.el`）。

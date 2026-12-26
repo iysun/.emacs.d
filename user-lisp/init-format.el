@@ -1,4 +1,4 @@
-;; -*- lexical-binding: t; -*-
+;;; init-format.el --- 格式化当前 buffer -*- lexical-binding: t; -*-
 
 (declare-function lspmux-client-current-connection "lspmux-client")
 (declare-function lspmux-client-format-buffer "lspmux-client")

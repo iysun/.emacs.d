@@ -29,6 +29,7 @@
       blink-matching-paren-highlight-offscreen t)
 (show-paren-mode 1)
 
+;;;###autoload
 (defun iys/doc-at-point ()
   "看光标处符号的文档。第一次按弹出 eldoc 文档窗口，窗口已开时再按一次跳进去（便于翻页/复制）。
 
@@ -116,13 +117,13 @@
 (add-hook 'after-make-frame-functions #'iys--set-buffer-predicate)
 
 ;; ⚠ 两套都要设：环境变量给 git/curl/LSP 子进程，变量给 url 库
-;; ⚠ 只通过 M-x 调用，配置里没有引用；不要当成死代码删掉
 (defvar iys/proxy-address "127.0.0.1:7897"
   "HTTP(S) 代理地址，格式 host:port。")
 
 (defvar iys/proxy-no-proxy "^\\(localhost\\|127\\.0\\.0\\.1\\)"
   "不走代理的主机名正则，对应 `url-proxy-services' 的 no_proxy 项。")
 
+;;;###autoload
 (defun iys/proxy-on ()
   "启用网络代理（`iys/proxy-address'）。"
   (interactive)
@@ -139,6 +140,7 @@
   (setenv "NO_PROXY" "localhost,127.0.0.1")
   (message "Proxy on: %s" iys/proxy-address))
 
+;;;###autoload
 (defun iys/proxy-off ()
   "关闭网络代理。"
   (interactive)
@@ -148,6 +150,7 @@
     (setenv var nil))
   (message "Proxy off"))
 
+;;;###autoload
 (defun iys/proxy-toggle ()
   "切换网络代理开关。"
   (interactive)

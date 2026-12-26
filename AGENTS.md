@@ -24,6 +24,7 @@
 与具体 agent 无关的通用流程文档放 `.agent/`，任何 agent 都可直接读：
 
 - [.agent/run.md](.agent/run.md) — 批处理加载冒烟验证。
+- [.agent/test.md](.agent/test.md) — ERT 单元测试（`tests/`）。
 - [.agent/bench.md](.agent/bench.md) — 测本机启动速度，追加到 `docs/startup-benchmark.md`。
 - [.agent/check-comments-only.el](.agent/check-comments-only.el) — 校验「只改了注释、代码没动」（解析成 sexp 比对）。
 
@@ -31,7 +32,7 @@
 
 | 路径 | 作用 |
 |------|------|
-| `early-init.el` | GC 延迟、native-comp、**早期激活包**（`package-enable-at-startup nil` + `package-quickstart` + `(package-activate-all)`，须早于 user-lisp 自动编译；快照缺失时自动 `package-quickstart-refresh`）、init 期抑制重绘/回显、收窄编译告警、首装签名校验兜底；用绝对路径 `load` `user-lisp/init-windows` 与 `user-lisp/evil-plugins/ime` |
+| `early-init.el` | GC 延迟、native-comp、**早期激活包**（`package-enable-at-startup nil` + `package-quickstart` + `(package-activate-all)`，须早于 user-lisp 自动编译；快照缺失时自动 `package-quickstart-refresh`）、init 期抑制重绘/回显、收窄编译告警；用绝对路径 `load` `user-lisp/init-windows` 与 `user-lisp/evil-plugins/ime` |
 | `init.el` | 顶层启动：声明包列表（`use-package … :ensure t :defer t`）+ `require` 各模块 |
 | `user-lisp/` | 功能模块目录，由 Emacs 31 user-lisp 机制自动加入 load-path 并字节编译/生成 autoload |
 | `user-lisp/init-*.el` | 各功能模块（每个 `(provide 'init-xxx)`） |
@@ -40,19 +41,20 @@
 | `user-lisp/init-mirrors.el` | **包源镜像的唯一定义处**（`init.el` require 它，换镜像只改这一个文件） |
 | `user-lisp/init-bars.el` | **mode-line + tab-line** 的入口：两条 bar 共用的工具函数 + 字号/内边距统一设置（放一起改才不会顾此失彼）。本体 `require` 自 `user-lisp/mode-line`、`user-lisp/tab-line`。须在 `init-ui` 之后加载，复用其字体选择结果 |
 | `user-lisp/mode-line/init-mode-line.el` | mode-line 实现本体，`(provide 'init-mode-line)`，由 `init-bars.el` `require`。用 `iys/ui-mode-line-format` 显示 Evil 状态、buffer、行列、project、VC、flymake |
-| `user-lisp/tab-line/init-tab-line.el` | tab-line 实现本体，`(provide 'init-tab-line)`。⚠ 特意不叫 `tab-line.el`：user-lisp 会把子目录**前置**到 load-path，叫 `tab-line.el` 会盖住内置库。整条 bar 用正文底色，选中标签底边一条 accent 线；不装 centaur-tabs 本身（启动约 2.2s） |
+| `user-lisp/tab-line/init-tab-line.el` | tab-line 实现本体，`(provide 'init-tab-line)`。⚠ 特意不叫 `tab-line.el`：user-lisp 会把子目录**前置**到 load-path，叫 `tab-line.el` 会盖住内置库。整条 bar 用正文底色，选中标签底边一条 accent 线 |
 | `user-lisp/eshell-prompt/init-eshell-prompt.el` | eshell 提示符实现本体，由 `init-term.el` `require` |
 | `user-lisp/eshell-syntax-highlighting/` | **vendored** 的 `eshell-syntax-highlighting`（GPLv3，上游 20241222.2030），本地补丁给 `executable-find` 加缓存；由 `init-term.el` 的 `eshell-mode-hook` 加载。见其 `README.md` |
 | `user-lisp/lsp-symbols/init-lsp-symbols.el` | LSP `workspace/symbol` 搜索：`iys/lsp-symbols` 绑在 `M-s s`，走内置 `xref-find-apropos`（lspmux-client 的 xref 后端发请求，结果进 `*xref*`）；没有 xref 后端时报错提示 |
 | `user-lisp/init-term.el` | 终端：eshell 全套（语法高亮用 vendored 的 `eshell-syntax-highlighting`，缓存 `executable-find`）+ ghostel（libghostty 终端，`C-c t` = `ghostel`、`C-x p t` = `ghostel-project`，shell 在 Windows 下为 `pwsh`，其余平台沿用 `$SHELL`）。⚠ Windows 走 ConPTY，原生模块与 `conpty.dll`/`OpenConsole.exe` 放 `var/ghostel/`（留包目录会被 MELPA 升级整目录替换删掉）；eshell 可视命令与 comint 输出解析也接 ghostel（`eshell-load-hook` / `comint-mode-hook` 上挂 mode，另有 `eshell/v` 内置命令）；evil 状态定为 `emacs`（insert/normal 键位会抢 C-a/C-e/C-k/C-u/C-p/C-n 和 ESC），semi-char 下这些键直通 shell，copy/line 模式各用自己键位，buffer 内关行号；`C-:` = `iys/ghostel-run`（当前目录新开 ghostel 跑命令，命令结束仍留在同一终端） |
-| `user-lisp/init-dired.el` | dired 设置与 Git 状态标注：`dired-after-readin-hook` 给文件名加 `iys/gix-status` 前缀与 face，状态缓存见 `init-gix-status.el` |
-| `user-lisp/init-gix-blame.el` | 双 buffer 整文件 blame：`iys/gix-blame` / `iys/gix-blame-mode` 打开左侧 `*gix-blame: FILE*`（每行 hash/作者/相对时间/摘要，`iys/gix-blame-width` 控制窗口宽度）并保持右侧源文件可编辑；两窗口按行同步滚动/光标（`window-scroll-functions` + `post-command-hook`）；保存/空闲防抖后 worker 线程重算（旧请求取消/结果按 tick 丢弃）；含未提交行归因（`0000000`）。blame buffer 内 `RET/i` 看原生 VC commit log、`d/=` vc-diff、`l` 文件 log、`a/b` vc-annotate、`f` 该版本文件、`g` 刷新、`q` 关闭；源 buffer 用 `iys/gix-blame-vc-{diff,log,annotate,file-at-rev}` / `iys/gix-blame-show-commit`（未绑文件区快捷键） |
-| `user-lisp/init-gix-status.el` | **只读 status 数据层**：worker 线程异步取 `gix-diff-status-async`、`gix-diff-poll` 回调更新解析/缓存（`iys/gix-status-cache-ttl`，stale-while-revalidate）、`iys/gix-status-invalidate`；`iys/gix-status-update-hook` 通知 dired/vc-dir 重绘，marginalia `file` 注解集成。不再提供自定义 status buffer；交互式状态/暂存/提交统一用原生 `vc-dir`（`C-x v d` / `iys/gix-vc-dir`） |
-| `user-lisp/init-vc-dir.el` | 原生 `vc-dir` 增强：`vc-dir-auto-hide-up-to-date t`、`vc-dir-allow-mass-mark-changes t`、`vc-dir-mode-hook` 关行号/`truncate-lines`/`hl-line-mode`。展示层全用 overlay，不改 buffer 文本与 ewoc：标记行整行底色、左侧固定列显示 `✓`（显式标记）/`›`（随目录隐式选中）+ gix status 的 `XY` 码（advice `vc-dir-update`、`vc-dir-refresh-hook` 与标记命令后重算）；`header-line` 显示 `Marked: N [状态] 前 4 个文件`。`iys/vc-dir-stage` / `iys/vc-dir-unstage` 对标记项或当前项执行 `git add` / `git reset -q` 后刷新并清 gix 缓存。evil-vc 中 `s` 暂存、`S` 取消暂存、`l` 文件 log，原 `vc-dir-search` 移到 `M-s s` |
-| `user-lisp/init-gix-vc.el` | gix 视图到原生 VC 的桥：`iys/gix-vc-diff-commit`、`iys/gix-vc-file-diff`、`iys/gix-vc-log`、`iys/gix-vc-show-commit`（原生 log buffer 显示单 commit）、`iys/gix-vc-find-file-at-rev`（不落盘备份）、`iys/gix-vc-annotate`、`iys/gix-vc-dir` |
+| `user-lisp/init-dired.el` | dired 设置与 Git 状态标注：`dired-after-readin-hook` 给文件名加 `iys/gix-status` 前缀与 face，状态缓存见 `user-lisp/gix/init-gix-status.el` |
+| `user-lisp/gix/init-gix-blame.el` | 双 buffer 整文件 blame：`iys/gix-blame` / `iys/gix-blame-mode` 打开左侧 `*gix-blame: FILE*`（每行 hash/作者/相对时间/摘要，`iys/gix-blame-width` 控制窗口宽度）并保持右侧源文件可编辑；两窗口按行同步滚动/光标（`window-scroll-functions` + `post-command-hook`）；保存/空闲防抖后 worker 线程重算（旧请求取消/结果按 tick 丢弃）；含未提交行归因（`0000000`）。blame buffer 内 `RET/i` 看原生 VC commit log、`d/=` vc-diff、`l` 文件 log、`a/b` vc-annotate、`f` 该版本文件、`g` 刷新、`q` 关闭；源 buffer 用 `iys/gix-blame-vc-{diff,log,annotate,file-at-rev}` / `iys/gix-blame-show-commit`（未绑文件区快捷键） |
+| `user-lisp/gix/init-gix-status.el` | **只读 status 数据层**：worker 线程异步取 `gix-diff-status-async`、`gix-diff-poll` 回调更新解析/缓存（`iys/gix-status-cache-ttl`，stale-while-revalidate）、`iys/gix-status-invalidate`；`iys/gix-status-update-hook` 通知 dired/vc-dir 重绘，marginalia `file` 注解集成。不再提供自定义 status buffer；交互式状态/暂存/提交统一用原生 `vc-dir`（`C-x v d` / `iys/gix-vc-dir`） |
+| `user-lisp/gix/init-vc-dir.el` | 原生 `vc-dir` 增强：`vc-dir-auto-hide-up-to-date t`、`vc-dir-allow-mass-mark-changes t`、`vc-dir-mode-hook` 关行号/`truncate-lines`/`hl-line-mode`。展示层全用 overlay，不改 buffer 文本与 ewoc：标记行整行底色、左侧固定列显示 `✓`（显式标记）/`›`（随目录隐式选中）+ gix status 的 `XY` 码（advice `vc-dir-update`、`vc-dir-refresh-hook` 与标记命令后重算）；`header-line` 显示 `Marked: N [状态] 前 4 个文件`。`iys/vc-dir-stage` / `iys/vc-dir-unstage` 对标记项或当前项执行 `git add` / `git reset -q` 后刷新并清 gix 缓存。evil-vc 中 `s` 暂存、`S` 取消暂存、`l` 文件 log，原 `vc-dir-search` 移到 `M-s s` |
+| `user-lisp/gix/init-gix-vc.el` | gix 视图到原生 VC 的桥：`iys/gix-vc-diff-commit`、`iys/gix-vc-file-diff`、`iys/gix-vc-log`、`iys/gix-vc-show-commit`（原生 log buffer 显示单 commit）、`iys/gix-vc-find-file-at-rev`（不落盘备份）、`iys/gix-vc-annotate`、`iys/gix-vc-dir`。见 `user-lisp/gix/README.md` |
 | `user-lisp/evil-plugins/` | evil 相关插件合集：**内联**的 `evil-surround` / `evil-commentary`(+integration) / `evil-visualstar`（GPLv3），以及本仓库的 `evil-config.el` / `evil-keymaps.el` / `evil-vc.el` / `evil-dired.el` / `evil-ibuffer.el` / `evil-extra.el` / `mc-evil.el` / `ime.el`。见其 `README.md` |
 | `user-lisp/gcmh/gcmh.el` | **内联**的 `gcmh`（GC 调优，GPLv3），由 `init-base.el` `require`。见其 `README.md` |
-| `themes/` | 本仓库自维护的主题，由 `custom-theme-load-path` 接入（`user-lisp/init-ui.el`），新增主题放进去即可被 `iys/switch-emacs-theme` 自动发现。core 管的 13 个：`nn-world`（借自 zdn/.emacs.d，GPLv3，**模板**）、`catppuccin`/`crafters`/`gits`/`matrix`，深色 `gruvbox-dark`/`nord`/`dracula`/`monokai-pro`，浅色 `gruvbox-light`/`catppuccin-latte`/`solarized-light`/`one-light`。**face 表与调色板只在 `themes/iys-theme-core.el` 里维护**，每个 `*-theme.el` 只做声明；新增主题 = 在 `iys/theme-palettes` 加一条 + 建 stub，不再复制 500 行。例外：`dank-emacs` 是独立完整主题（Matugen/dank16），不走 core。Emacs 自带的 `modus-vivendi`/`modus-operandi` 等也在候选里 |
+| `themes/` | 自维护主题，见 `themes/README.md`。`custom-theme-load-path` 由 `user-lisp/init-ui.el` 接入。core 管 13 个：`nn-world`（借自 zdn/.emacs.d，GPLv3，**模板**）、`catppuccin`/`crafters`/`gits`/`matrix`，深色 `gruvbox-dark`/`nord`/`dracula`/`monokai-pro`，浅色 `gruvbox-light`/`catppuccin-latte`/`solarized-light`/`one-light`。**face 表与调色板只在 `themes/iys-theme-core.el` 里维护**，`*-theme.el` 只做声明。`dank-emacs` 是独立完整主题（Matugen/dank16），不走 core。Emacs 自带的 `modus-vivendi`/`modus-operandi` 等也在候选里 |
+| `tests/` | ERT 单元测试与 `run-tests.el`，覆盖 gix 解析/blame、evil 词运动、主题调色板；见 [.agent/test.md](.agent/test.md) |
 | （迁出）字体 | vendor 字体与安装脚本已迁到 dotfiles 仓库（`iysun/dotfiles` 的 `fonts/` 与 `scripts/install-fonts.py`），本仓库不再跟踪字体文件。见 [docs/notes/vendored-fonts.md](docs/notes/vendored-fonts.md) |
 | `custom.el` | Customize 自动生成，**已 gitignore，勿手改** |
 | `elpa/` | 第三方包，**已 gitignore，勿编辑/勿提交** |
@@ -69,12 +71,10 @@
 
 当前启用的模块（见 `init.el` 末尾）：`init-base` `init-externals` `init-ui` `init-bars` `init-window`
 `init-completion` `init-dired` `init-git` `init-gix-vc` `init-gix-blame` `init-gix-status` `init-vc-dir` `init-term` `init-project` `init-keymaps`
-`init-lsp`（lspmux 在 PATH 可用时各 mode 挂 `lspmux-client-ensure`，客户端 load 自 `vendor/editor-toolkit`；找不到 `lspmux` 时退回内置 `eglot`，只给能猜到且可执行服务器的 mode 挂 `eglot-ensure`） `init-format` `init-navigation` `init-isearch-pinyin`（isearch 里拼音首字母搜中文，只走 `C-s`/`C-r`，用 `pinyinlib`），以及 `user-lisp/evil-plugins/` 下的
+`init-lsp`（lspmux 在 PATH 可用时各 mode 挂 `lspmux-client-ensure`，客户端 load 自 `vendor/editor-toolkit`；找不到 `lspmux` 时退回内置 `eglot`，只给能猜到且可执行服务器的 mode 挂 `eglot-ensure`） `init-format` `init-isearch-pinyin`（isearch 里拼音首字母搜中文，只走 `C-s`/`C-r`，用 `pinyinlib`），以及 `user-lisp/evil-plugins/` 下的
 `evil-config` `evil-keymaps` `evil-vc` `evil-dired` `evil-ibuffer` `evil-extra` `mc-evil`（`ime` 由 `early-init.el` 加载）。
 `iys-gix-diff`、`iys-hover-ui` 的源码维护在 submodule 的 `emacs/`，`init.el` 把该目录加入 `load-path` 后直接 `require`。
-其中 **`evil-config` 由 `init.el` 在 `after-init-hook`（depth -99）才 `require`**，让 evil 的加载
-不计入 `emacs-init-time`；故 `evil-keymaps`/`init-completion` 取 `evil-define-key` 宏改用
-`eval-when-compile`。
+其中 **`evil-config` 由 `init.el` 在 `after-init-hook`（depth -99）才 `require`**（延迟加载）；故 `evil-keymaps`/`init-completion` 取 `evil-define-key` 宏改用 `eval-when-compile`。
 **分词口径**（`evil-config.el`）：`w`/`b`/`e` 与 `iw`/`aw` 按 **Vim 词**
 （`_` 算词内，不切 camelCase，标点串自成一段），再把两侧都是词字符的 `-`
 并进同一个词。故 `fooBar`/`foo_bar`/`foo-bar`/`foo-bar-baz` 各算一个；
@@ -90,7 +90,7 @@ Emacs 的 `M-f`/`M-b`/`M-d` 走 `global-subword-mode`；evil 用 `forward-word-s
 ⚠ 自定义 forward-op 必须返回
 「未移动数」（0=成功），否则 `evil-forward-nearest` 的 `(zerop ...)` 会报 wrong-type-argument。
 
-`init-format`（`SPC f` = `iys/format-buffer` → `lspmux-client-format-buffer`，没有 lspmux 连接时若在 Eglot 托管下改走 `eglot-format-buffer`；shell 等无 LSP 的语言由 mux 跑 `format` argv，已卸 apheleia）。定义跳转在 `lspmux-async-mode` 里走 `gd`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。声明了服务器的语言只走上游，其余语言只走 ctags，citre 已卸。
+`init-format`（`SPC f` = `iys/format-buffer` → `lspmux-client-format-buffer`，没有 lspmux 连接时若在 Eglot 托管下改走 `eglot-format-buffer`；shell 等无 LSP 的语言由 mux 跑 `format` argv）。定义跳转在 `lspmux-async-mode` 里走 `gd`，发 `lspmux/definition`，不走会在主线程上等待的 xref。多条位置用 `completing-read`，不是 `*xref*`。声明了服务器的语言只走上游，其余语言只走 ctags（无客户端配置）。
 打开文件不自动跑 ctags（`lspmux-client-auto-index` 为 nil，已有缓存在保存时增量更新）；要重建用 `SPC c` = `iys/lspmux-index`。
 `gh` 有 lspmux 连接时是 `iys/lsp-hover` → `lspmux-async-hover`（等 `lspmux/hoverResult`）；图形界面且 Rust helper 存在时经 `iys-hover-ui` 的 advice 在字符旁弹出独立浮窗（无 GUI 时回退 `message`）；补全列表（`lspmux-async-complete` 等触发）同样经该 helper 在独立浮窗渲染，UI/交互对齐 Corfu/Company（整行当前项、10 行、未移动时只高亮预选首项、M-n/M-p、不循环、翻页 10 行，点击候选行即接受；预选首项不写 `lspmux-async--index`，未用 C-n/C-p 选过时 RET 仍换行、TAB 直接接受首项）。没有服务器时是 `iys/doc-at-point`（`init-base.el`）：首次用内置 `eldoc` 弹文档，窗口已开时再按一次跳进去。`gd` 同样：有服务器走 lspmux，否则 xref。`repeat-mode` 已启用，`M-.` 绑定 `repeat` 重复上一条命令。
 `lspmux` 的行为在 submodule 的 `docs/design.md`，配置片段在它的 `README.md`。本仓只记 Emacs 怎么接：`init-lsp.el` load submodule 里的 `emacs/lspmux-client.el` 连 PATH 上的 `lspmux`（Rust 端由 `make -C vendor/editor-toolkit` 装）。没有 `lspmux`（如没装 Rust、没跑 make）时 `iys/lspmux-available-p` 为 nil：不再挂 `lspmux-client-ensure`，改挂 `eglot-ensure`（仅当 Eglot 猜到的服务器程序实际可执行）；补全 C-M-i 走 `completion-at-point`，行内预览纳入 `eglot-completion-at-point`，`auto` 补全风格降级为 `manual`；`gd`/`gh` 仍走 `iys/lsp-definition` / `iys/lsp-hover` 的 xref/eldoc 分支。gix-diff 的动态模块不存在时 `iys/gix-diff--available-p` 本来就返回 nil，gutter/blame/status 全部自动关闭。`iys/lspmux-config` 保持 `nil`，不叠语言表。`shfmt` 在 lspmux 内置表里。某台机器要不要 `jdtls`、JDK 路径是什么，写那台机器的用户配置（`[[language]]` 和 `[[server]]` 一起写）。Emacs 不声明 `servers = ["jdtls"]`，否则没装的机器会关掉 Java 的 ctags。
@@ -132,7 +132,7 @@ Emacs 31 的 user-lisp 机制在启动时会：
 >   - ⚠ 走 quickstart 时 `package--initialized` 仍为 nil，`init.el` 的兜底守卫要用
 >     `package--activated`（`package-activate-all` 会置它），**别**再调 `(package-initialize)`
 >     （它会做全量 load-all-descriptors/read-archive-contents，抵消 quickstart 收益）。
->   - 快照过期**不报错**，靠 `init.el` 的 `iys/check-quickstart-freshness` 告警（早于 `elpa/` 就提醒重建）。
+>   - 快照过期**不报错**，靠 `init.el` 的 `iys/check-quickstart-freshness` 告警（早于 `elpa/` 下包目录或 `*-autoloads.el` 就提醒重建）。
 > - **收窄 `byte-compile-warnings`**（`(not free-vars unresolved obsolete interactive-only lexical)`）：
 >   本配置大量"先 `setq` 包变量、用时才加载"，编译必然产生成片此类良性告警；真正的
 >   语法 / 宏错误仍会暴露（运行时也会立刻报）。
@@ -158,10 +158,8 @@ Emacs 31 的 user-lisp 机制在启动时会：
 子目录加入 load-path 再加载。完整命令见 [.agent/run.md](.agent/run.md)（在仓库根执行）：
 
 ```powershell
-emacs --batch `
-  --init-directory "$PWD" `
-  --eval '(dolist (d (list "user-lisp" "user-lisp/evil-plugins" "user-lisp/gcmh" "user-lisp/mode-line" "user-lisp/tab-line" "user-lisp/eshell-prompt" "user-lisp/eshell-syntax-highlighting" "user-lisp/lsp-symbols")) (add-to-list (quote load-path) (expand-file-name d user-emacs-directory)))' `
-  -l "$PWD\early-init.el" -l "$PWD\init.el" `
+emacs --batch --init-directory "$PWD" `
+  -l .agent/load-path.el -l early-init.el -l init.el `
   --eval '(princ "== CONFIG LOADED OK ==\n")' 2>&1 | Select-Object -Last 12
 ```
 
@@ -217,8 +215,8 @@ emacs                          # 真实 GUI，看 *Messages* / *Warnings*
   `user-lisp/evil-plugins/evil-extra.el` 的 `iys/quit-window-modes`（宏 `iys/define-quit-keys` 展开）；
   加/删 buffer 只改这一个列表，别再去各 mode 的 keymap 里单独绑 `q`。
 - **改了行为/加了模块** → 同步更新本文件相关小节（结构表、启用模块列表、命令）。纯重构 / 小修可不动文档。
-- **新增模块**：在 `user-lisp/` 下建 `init-xxx.el`，文件末 `(provide 'init-xxx)`，并在 `init.el` 末尾 `(require 'init-xxx)`。
-- **改完怎么验证**：批处理加载见 [.agent/run.md](.agent/run.md)；再启动真实 GUI 看 `*Messages*` / `*Warnings*`。
+- **新增模块**：在 `user-lisp/` 下建 `init-xxx.el`，文件末 `(provide 'init-xxx)`，并在 `init.el` 末尾 `(require 'init-xxx)`。入口只用 M-x 调用的函数加 `;;;###autoload`，不要写“别当死代码删”的注释。
+- **改完怎么验证**：批处理加载见 [.agent/run.md](.agent/run.md)；ERT 见 [.agent/test.md](.agent/test.md)；再启动真实 GUI 看 `*Messages*` / `*Warnings*`。
 - **本仓只有本人改**：`main` 可以 `--force-with-lease`（改正刚推上去的笔误、amend）。不要 force-push 别的仓库。
 - **别 eager `require` 会连带拉起重库的包**：例如 `fd-dired` 顶层 require `find-dired`/`ibuffer`/
   `ibuf-ext`，`find-dired` 又拉起 `dired`——启动时 eager `(require 'fd-dired)` 实测多花 ~0.4s。

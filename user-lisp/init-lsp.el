@@ -153,7 +153,6 @@
         (c          "https://github.com/tree-sitter/tree-sitter-c")
         (cpp        "https://github.com/tree-sitter/tree-sitter-cpp")))
 
-(setq completion-ignore-case t)
 (setq read-process-output-max (* 4 1024 1024))    ; 4MB，减少 LSP 大响应的分批 I/O
 
 (when (executable-find "rg")

@@ -32,12 +32,7 @@
         " Other "))))
 
 (defun iys/tab-line--popup-buffer-p (buf)
-  "BUF 是否应该被排除在 tab-line 之外：popper 弹窗或 dashboard 首页。
-两者过去在 centaur-tabs 下都是靠 `centaur-tabs-local-mode' 局部开启 tab 栏，
-等价于「默认不出现在全局 tab 栏」——这里在过滤层面还原同样效果。
-popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特性探测短路；
-`derived-mode-p' 对未定义的 mode symbol（如 dashboard 未安装）天然返回 nil，
-不需要额外 `featurep' 守卫。"
+  "BUF 是否应排除在 tab-line 之外：popper 弹窗或 dashboard 首页。"
   (with-current-buffer buf
     (or (derived-mode-p 'dashboard-mode)
         (and (featurep 'popper) (fboundp 'popper-popup-p)
@@ -143,12 +138,8 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
   (force-mode-line-update t))
 
 (defun iys/tab-line--group-buffers (&optional group)
-  "返回当前 tab-line 分组 GROUP（默认取当前 buffer 所在组）里、
-实际会显示为 tab 的 buffer 列表，顺序与 tab-line 实际展示顺序一致。
-直接复用 `tab-line-tabs-buffer-list-function'（已叠加本文件 eglot/popper/dashboard
-过滤 advice）而不是另起一份枚举逻辑——否则很容易跟 tab-line 真实显示的内容跑偏。
-排序复用 `tab-line-tabs-buffer-group-sort-function'，与 tab-line 内部
-`tab-line-tabs-buffer-groups' 构建标签顺序时用的排序一致。"
+  "返回当前 tab-line 分组 GROUP（默认取当前 buffer 所在组）里实际会显示为 tab 的 buffer。
+直接复用 `tab-line-tabs-buffer-list-function' 与排序函数，避免和真实展示顺序跑偏。"
   (let* ((group (or group (iys/tab-line-buffer-group-by-project (current-buffer))))
          (bufs (seq-filter
                 (lambda (b) (equal (iys/tab-line-buffer-group-by-project b) group))
@@ -158,8 +149,7 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
       bufs)))
 
 (defun iys/tab-line-kill-group-buffers ()
-  "关闭当前 tab 分组（当前 project）内的所有 buffer。
-对应 centaur-tabs 的 `centaur-tabs-kill-all-buffers-in-current-group'。"
+  "关闭当前 tab 分组（当前 project）内的所有 buffer。"
   (interactive)
   (let ((bufs (iys/tab-line--group-buffers)))
     (if (null bufs)
@@ -167,8 +157,7 @@ popper 未加载/`popper-mode' 未开启时 `popper-popup-p' 不存在，做特�
       (mapc #'kill-buffer bufs))))
 
 (defun iys/tab-line-kill-other-group-buffers ()
-  "关闭当前 tab 分组内除当前 buffer 外的所有 buffer。
-对应 centaur-tabs 的 `centaur-tabs-kill-other-buffers-in-current-group'。"
+  "关闭当前 tab 分组内除当前 buffer 外的所有 buffer。"
   (interactive)
   (let ((bufs (remq (current-buffer) (iys/tab-line--group-buffers))))
     (if (null bufs)
@@ -182,14 +171,10 @@ buffer tab 的场景已经超出人工数字母找 tab 的实用范围，不值�
 
 (defun iys/tab-line-ace-jump (&optional arg)
   "为当前分组内每个 tab 标一个字母，按字母跳过去。
-原生 tab-line 版对应 `centaur-tabs-ace-jump'。ARG 为 \\=`C-u C-u'（即 `(16)'）时，
-改为关闭选中的 tab 而不是跳转过去；centaur-tabs 原版 `C-u' 单前缀的「交换 tab 顺序」
-在原生 tab-line 下没有对应的可持久化 tab 顺序状态可交换，未移植，是与原版的唯一行为差异。
+ARG 为 \\=`C-u C-u'（即 `(16)'）时关闭选中的 tab 而不是跳转。
 
-实现关键：`tab-line-format' 按 `(tabs buffer-name hscroll selected modified)' 缓存渲染结果，
-这个缓存键不含 `tab-line-tab-name-function' 本身，所以单纯 let 绑定它、不主动清缓存的话
-新标签不会显示。这里用 `tab-line-force-update' 在覆写前后各清一次缓存：
-覆写前清一次让本轮字母标签能画出来；恢复原函数后再清一次，避免字母标签残留到下次显示。"
+⚠ `tab-line-format' 缓存键不含 `tab-line-tab-name-function'，覆写前后都要调
+`tab-line-force-update' 清缓存，否则字母标签画不出或残留。"
   (interactive "P")
   (let* ((bufs (iys/tab-line--group-buffers))
          (label-alist (seq-mapn #'cons iys/tab-line-ace-jump-keys bufs)))

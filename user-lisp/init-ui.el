@@ -51,7 +51,7 @@
   '("JetBrainsMono Nerd Font" "JetBrainsMono NFM" "FiraCode Nerd Font" "FiraCode NFM"
     "JetBrainsMonoNL NFM")
   "英文字体候选表里真正打过 Nerd Font 补丁（含图标私用区码位）的族名子集。
-特意不含候选表末尾的 \"Cascadia Code\"——见上方「图标字体」一节注释。
+特意不含候选表末尾的 \"Cascadia Code\"（未打补丁）。
 \"JetBrainsMonoNL NFM\" 由 dotfiles 仓库 fonts/ 提供（scripts/install-fonts.py 安装）。")
 
 (with-eval-after-load 'nerd-icons
@@ -129,6 +129,7 @@
         (iys/ui--blend-fg comment bg 0.38)
       (iys/ui--whitespace-muted-fg base bg))))
 
+;; 与 face 表无关，只按当前主题色算出 whitespace face；换主题时重设。
 (defun iys/ui-setup-whitespace-faces (&optional _theme _body)
   (require 'whitespace)
   (let* ((bg (iys/ui--bg))
@@ -179,7 +180,7 @@
 (add-to-list 'load-path (expand-file-name "themes" user-emacs-directory))
 (add-to-list 'custom-theme-load-path (expand-file-name "themes" user-emacs-directory))
 
-;; ⚠ 只通过 M-x 调用，配置里没有引用；不要当成死代码删掉
+;;;###autoload
 (defun iys/set-bigger-spacing ()
   "把当前 buffer 的行距加大。"
   (interactive)
@@ -210,8 +211,7 @@
 
 ;; ⚠ 必须早于各包定义位图，故挂 after-init-hook
 (defconst iys/fringe-scale-width 8
-  "fringe 位图缩放的目标宽度（像素）。等于包定义位图的标准宽度，
-只用来兜底放大异常窄的位图，不做整体 HiDPI 放大——见上面的说明。")
+  "fringe 位图缩放的目标宽度（像素）。只兜底放大异常窄的位图，不做整体 HiDPI 放大。")
 
 (defun iys/fringe-scale--scale-width (x orig-width new-width)
   "把一行位图 X 从 ORIG-WIDTH 位宽按位重采样到 NEW-WIDTH 位宽。"
@@ -235,15 +235,8 @@
 
 (defun iys--fringe-scale-advice (orig-func &rest r)
   "`define-fringe-bitmap' 的 :around advice：位图窄于目标宽度时先放大再定义。
-HEIGHT 参数分两种情况，不能一视同仁地跟宽度同比放大：
-- 调用方没显式传 HEIGHT（如 `bookmark-mark'、各包的展开箭头）——
-  这类是行数固定的小图标，本来就该宽高同比放大，否则放大后会被拉扁。
-- 调用方显式传了 HEIGHT（比如直接拿 `frame-char-height' 算出贴满一整行所需的
-  真实像素行高）——这个高度已经是按当前行高精算出来的，
-  跟位图宽度毫无关系，绝不能再乘一次宽度缩放比例。之前不分青红皂白地
-  连高度也一起按宽度比例拉伸，会把「贴满一行」的位图拉得比实际行高还高，
-  多出来的部分溢到下一行的 fringe 里——bookmark 等的 fringe 图标错位、
-  显示成锯齿状的问题根源就在这。"
+HEIGHT 参数显式传入时（如按 frame-char-height 精算的满行位图）只缩放宽度，不能再乘
+宽度比例；未传时（小图标）才宽高同比放大。"
   (let* ((bitmap (nth 0 r))
          (bits (nth 1 r))
          (explicit-height (nth 2 r))

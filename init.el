@@ -1,11 +1,10 @@
 ;;; init.el --- 全量启动配置 -*- lexical-binding: t; -*-
 
+(require 'cl-lib)
+
 (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
 (when (file-exists-p custom-file)
   (load custom-file))
-
-(add-to-list 'load-path
-             (expand-file-name "vendor/editor-toolkit/emacs" user-emacs-directory))
 
 (require 'package)
 (require 'init-mirrors)
@@ -26,6 +25,7 @@
     yasnippet
     pinyinlib
     ghostel
+    posframe
     no-littering)
   "本配置从 ELPA 声明的第三方包；vendored 包（如 eshell-syntax-highlighting）不在此列。
 `custom.el' 里的 `package-selected-packages' 以这份为准。")
@@ -42,6 +42,7 @@
 
 (dolist (package iys/packages)
   (eval `(use-package ,package :ensure t :defer t)))
+;; yasnippet 由 lspmux-async 的 snippet 补全展开用（require 'yasnippet nil t），不在本仓代码里直接出现
 ;; evil-surround / visualstar / commentary / gcmh / eshell-syntax-highlighting 已内联进仓库，不从 elpa 装
 
 ;; Emacs 31 自带实验性 markdown-ts-mode，但没打 autoload 也没进 auto-mode-alist
@@ -59,7 +60,7 @@
 
 (require 'init-base)
 (require 'init-externals)
-;; ⚠ evil 留到 after-init（不计入 emacs-init-time）；depth -99 保证早于字体/补全等其它 after-init 工作
+;; ⚠ evil 留到 after-init 才加载；depth -99 保证早于字体/补全等其它 after-init 工作
 (add-hook 'after-init-hook (lambda () (require 'evil-config)) -99)
 (require 'init-ui)
 (require 'init-bars)
@@ -85,12 +86,11 @@
 (require 'init-lsp)
 (require 'iys-hover-ui)
 (require 'init-format)
-(require 'init-navigation)
 (require 'init-isearch-pinyin)
 
-;; ⚠ quickstart 快照过期不报错、静默用旧包集合，故自检：快照早于 elpa/ 就告警
+;; ⚠ quickstart 快照过期不报错、静默用旧包集合，故自检快照是否早于 elpa/ 下任何包文件
 (defun iys/check-quickstart-freshness ()
-  "用 package-quickstart 启动时，若快照早于 elpa/ 最后改动则告警。"
+  "用 package-quickstart 启动时，若快照早于 elpa/ 中任一包条目则告警。"
   (when (and (bound-and-true-p package-quickstart)
              (bound-and-true-p package-quickstart-file))
     (let* ((qs (or (and (file-exists-p (concat package-quickstart-file "c"))
@@ -98,15 +98,27 @@
                    (and (file-exists-p package-quickstart-file)
                         package-quickstart-file)))
            (elpa (expand-file-name "elpa" user-emacs-directory)))
-      (when (and qs (file-directory-p elpa)
-                 (time-less-p (file-attribute-modification-time (file-attributes qs))
-                              (file-attribute-modification-time (file-attributes elpa))))
-        (display-warning
-         'quickstart
-         (format "package-quickstart（%s）早于 elpa/ 最后改动（%s）：可能装/删过包，快照是旧的。请 M-x package-quickstart-refresh 重建。"
-                 (format-time-string "%F %R" (file-attribute-modification-time (file-attributes qs)))
-                 (format-time-string "%F %R" (file-attribute-modification-time (file-attributes elpa))))
-         :warning)))))
+      (when (and qs (file-directory-p elpa))
+        (let* ((qs-time (file-attribute-modification-time (file-attributes qs)))
+               (dirs (cons elpa (directory-files elpa t "\\`[^.]")))
+               (autoloads (cl-loop for d in dirs
+                                   when (file-directory-p d)
+                                   append (ignore-errors
+                                            (directory-files
+                                             d t "-autoloads\\.el\\'"))))
+               (files (append dirs autoloads))
+               (newest (cl-loop for f in files
+                                when (file-exists-p f)
+                                maximize (float-time
+                                          (file-attribute-modification-time
+                                           (file-attributes f))))))
+          (when (and newest (< (float-time qs-time) newest))
+            (display-warning
+             'quickstart
+             (format "package-quickstart（%s）早于 elpa/ 最后改动（%s）：可能装/删过包，快照是旧的。请 M-x package-quickstart-refresh 重建。"
+                     (format-time-string "%F %R" qs-time)
+                     (format-time-string "%F %R" (seconds-to-time newest)))
+             :warning)))))))
 (add-hook 'emacs-startup-hook #'iys/check-quickstart-freshness)
 
 (provide 'init)

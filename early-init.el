@@ -25,7 +25,10 @@
 (package-activate-all)
 
 ;; 胶水 Lisp 在 submodule 的 emacs/ 下；自动字节编译早于 init.el，需提前加入 load-path。
-(add-to-list 'load-path (expand-file-name "vendor/editor-toolkit/emacs" user-emacs-directory))
+;; 胶水 Lisp 在 submodule 的 emacs/ 下；user-lisp 自动字节编译早于 init.el，需提前加入
+;; ⚠ init.el 不再重复添加（early-init 总是先执行）
+(setq load-path (cons (expand-file-name "vendor/editor-toolkit/emacs" user-emacs-directory)
+                      load-path))
 
 ;; ⚠ 收窄编译告警：延迟加载必然产生成片 free-vars/unresolved（真错误仍会暴露）
 (setq byte-compile-warnings '(not free-vars unresolved obsolete interactive-only lexical))
@@ -36,11 +39,7 @@
           (lambda () (setq inhibit-redisplay nil inhibit-message nil))
           100)
 
-;; ⚠ 本地还没 keyring 时关签名校验（否则 GNU ELPA 已签名包装不上、连累依赖它们的包）
-(when (not (file-exists-p
-            (expand-file-name "elpa/gnupg/pubring.kbx" user-emacs-directory)))
-  (setq package-check-signature nil))
-
+;; package.el 会自动加载 Emacs 自带的 etc/package-keyring.gpg 校验签名，无需关闭校验
 (setq use-package-enable-imenu-support t)
 
 ;; 源文件比 .elc 新时（git pull/编辑后）交互与 batch 均优先源码，避免陈旧字节码

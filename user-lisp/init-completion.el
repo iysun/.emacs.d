@@ -12,6 +12,7 @@
   (setq completion-styles '(orderless basic))
   (setq completion-category-defaults nil)
   (setq completion-category-overrides '((file (styles basic partial-completion))))
+  (setq completion-ignore-case t)
   )
 
 ;; 拼音首字母：z→[z中张…]，故 zw 命中「中文」；要求首字母连续
@@ -27,15 +28,13 @@
 
 (add-hook 'after-init-hook 'marginalia-mode)
 
-;; 内置 icomplete-vertical-mode 当 minibuffer 补全界面（原先 vertico 的位置）。
-;; 两项都只在 icomplete 加载后生效：空输入就列候选、超出可视行时滚动而不是循环。
+;; minibuffer 补全界面用内置 icomplete-vertical-mode：
+;; 空输入就列候选、超出可视行数时滚动；TAB 插入当前候选，C-RET 接受并退出，RET 走内置逻辑。
 (with-eval-after-load 'icomplete
   (setq icomplete-show-matches-on-no-input t)
   (setq icomplete-scroll t)
-  ;; TAB 默认走 `minibuffer-complete'，只补公共前缀，orderless 下多个候选时等于没反应；
-  ;; 改成插入当前候选（和 vertico 的 TAB 一样），要别的候选先 C-n/C-p 再 TAB。
+  ;; TAB 默认走 `minibuffer-complete'，orderless 下多个候选时等于没反应；改成插入当前候选。
   (keymap-set icomplete-minibuffer-map "TAB" #'icomplete-force-complete)
-  ;; C-RET / C-Enter：接受当前候选并退出（等同 C-j）；RET 仍走内置 `minibuffer-completion-exit'
   (keymap-set icomplete-minibuffer-map "C-<return>" #'icomplete-force-complete-and-exit)
   (keymap-set icomplete-minibuffer-map "C-RET" #'icomplete-force-complete-and-exit))
 (add-hook 'after-init-hook 'icomplete-vertical-mode)
@@ -108,7 +107,7 @@
 
 ;; 不直接用全局 completion-at-point-functions：里面还有 elisp/abbrev，顺序也不是预览要的。
 ;; LSP 候选走 lspmux 仓库里的 `lspmux-async' 菜单，不进这条同步 capf；无 lspmux 时才在这里补 eglot。
-(defvar iys/completion-preview-capfs
+(defvar iys/completion--preview-local-capfs
   (list #'cape-dabbrev #'cape-keyword #'cape-file)
   "行内预览用的本地 capf。")
 
@@ -121,12 +120,9 @@
     (string-match-p "[ \t]" (buffer-substring-no-properties beg (point)))))
 
 (defun iys/completion-preview--eshell-pcomplete ()
-  "只在参数位生效的 pcomplete capf，供行内预览用（理由见上面的注释）。
-⚠ 必须补上 `:exclusive no'：`completion-preview--capf-wrapper' 在一个 capf 给不出
-候选时会返回 \\='(nil) 来**阻断**后面的 capf（只有声明了 `:exclusive no' 的才放行），
-而 pcomplete 没声明。不补的话，参数位上但 pcomplete 无候选的输入（如 `echo hel'）
-会被它挡住，落不到 cape-dabbrev，历史提示就没了。plist 里先出现的键优先，所以万一
-pcomplete 以后自己带了 `:exclusive'，这里追加的这份会被自动忽略，不会改变它的意图。"
+  "只在参数位生效的 pcomplete capf，供行内预览用。
+⚠ 补 `:exclusive no'：`completion-preview--capf-wrapper' 对未声明它的 capf 返回 \\='(nil)
+阻断后续 capf；不补的话，参数位但 pcomplete 无候选的输入落不到 cape-dabbrev。"
   (when (and (fboundp 'pcomplete-completions-at-point)
              (iys/completion-preview--eshell-in-args-p))
     (when-let* ((res (pcomplete-completions-at-point)))
@@ -134,44 +130,27 @@ pcomplete 以后自己带了 `:exclusive'，这里追加的这份会被自动忽
 
 (defun iys/completion-preview--capfs ()
   "预览该用的 capf 列表。
-eshell/comint 里最前面放 `cape-history'——补的是 shell 历史（eshell 走
-`eshell-history-ring'，即 var/eshell/history 那份持久化历史；comint 走
-`comint-input-ring'），从输入行开头整行匹配，这才是 fish 那种\"敲前几个字母就把上次
-的整条命令灰着显示出来\"的行为，也正是当年 capf-autosuggest 干的事。
-`cape-dabbrev' 顶替不了它：dabbrev 扫的是**当前 buffer 的文本**，只能补到本次会话里
-还留在屏幕上的词，重开一个 eshell 就什么都没有。
-
-`cape-history' 自带 `:exclusive no'（没候选时放行后面的 capf）和
-`:display-sort-function' / `:cycle-sort-function' = `identity'，
-`completion-preview--try-table' 会读这两个 metadata，所以候选保持**最近优先**而不是
-被默认的\"按长度+字母序\"重排——历史补全必须最近优先才对。
-
-eshell 里第二条是「只在参数位生效的 pcomplete」：历史没命中时才轮到它补文件名。
-comint 不加 pcomplete：那边的命令补全同样要扫 PATH，坑一样，且没有 eshell 这种统一
-入口，留待真需要时再单独处理。
-
-emacs-lisp 没有语言服务器。菜单和灰字预览都读这份列表，不把
-`elisp-completion-at-point' 放进来的话，C-M-i 只能看到缓冲区里出现过的词。
-
-其它 buffer 只用本地词。LSP 候选在 `lspmux-async' 的菜单里，不走这条同步 capf；没有 lspmux 时改用 `eglot-completion-at-point' 兜底。"
+eshell/comint 最前放 `cape-history'（整行补历史、最近优先）；
+eshell 参数位再补 `pcomplete'，emacs-lisp 补 `elisp-completion-at-point'；
+无 lspmux 时用 eglot 兜底，有 lspmux 时 LSP 候选走异步菜单，不进同步 capf。"
   (cond
    ((minibufferp)
     (if (eq (current-local-map) minibuffer-local-shell-command-map)
         (cl-remove-if-not #'functionp completion-at-point-functions)
-      iys/completion-preview-capfs))
+      iys/completion--preview-local-capfs))
    ((derived-mode-p 'eshell-mode)
     (append (list #'cape-history #'iys/completion-preview--eshell-pcomplete)
-            iys/completion-preview-capfs))
+            iys/completion--preview-local-capfs))
    ((derived-mode-p 'comint-mode)
-    (cons #'cape-history iys/completion-preview-capfs))
+    (cons #'cape-history iys/completion--preview-local-capfs))
    ((derived-mode-p 'emacs-lisp-mode)
-    (cons #'elisp-completion-at-point iys/completion-preview-capfs))
+    (cons #'elisp-completion-at-point iys/completion--preview-local-capfs))
    (t
     (if (and (boundp 'iys/lspmux-available-p)
              (not iys/lspmux-available-p)
              (fboundp 'eglot-completion-at-point))
-        (cons #'eglot-completion-at-point iys/completion-preview-capfs)
-      iys/completion-preview-capfs))))
+        (cons #'eglot-completion-at-point iys/completion--preview-local-capfs)
+      iys/completion--preview-local-capfs))))
 
 (defun iys/completion-preview--local-capfs (orig &rest args)
   "让 `completion-preview--update' 只看 `iys/completion-preview--capfs' 给出的列表。"

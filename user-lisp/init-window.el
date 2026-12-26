@@ -40,8 +40,8 @@
           help-mode
           "^\\*vc-log\\*$"
           "^\\*vc-[a-z0-9]+ : "
-          compilation-mode))
-  )
-(popper-mode +1)
+          compilation-mode)))
+;; 放 after-init 再加载 popper，避免 init 阶段 eager load
+(add-hook 'after-init-hook #'popper-mode)
 
 (provide 'init-window)

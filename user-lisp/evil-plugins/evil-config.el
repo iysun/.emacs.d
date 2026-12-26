@@ -6,7 +6,7 @@
   (setq evil-search-module 'evil-search)        ; 必须！支持 gn / cgn
   (setq evil-respect-visual-line-mode t)        ; 在 visual-line-mode 中按行移动
   (setq evil-cross-lines t)                     ; j/k 可跨软换行行（类似 Vim）
-  (setq evil-undo-system 'undo-redo)            ; 使用 Emacs 的 undo-tree 或简易 undo-redo
+  (setq evil-undo-system 'undo-redo)            ; Emacs 内置 undo-redo
   )
 
 ;; ⚠ 编译期必须 require evil：下面用了 evil-define-text-object 宏
@@ -174,14 +174,14 @@ wrong-type-argument。"
 ;; ---- 搜索光标下的整词：`*' / `#' ----
 ;; ⚠ evil-search 会把 `*' 改绑到取词用 Emacs `word' 的版本，故自建：取词走 evil-word、搜索仍走 evil-ex
 (defun iys--evil-ex-search-word-regex (string)
-  "整词 STRING 的搜索正则。词边界处理见上方说明。"
+  "整词 STRING 的搜索正则；首尾的 `-' 先去掉（\\<\\> 不让 `-' 参与词界）。"
   (let ((w (replace-regexp-in-string "\\`-+\\|-+\\'" "" string)))
     (if (string-empty-p w)
         (regexp-quote string)           ; 整词全是 `-'，无从加边界
       (format "\\<%s\\>" (regexp-quote w)))))
 
 (defun iys--evil-ex-start-word-search (direction count)
-  "取词用 `evil-word'（整词），搜索仍走 evil-ex；见上方说明。"
+  "取词用 `evil-word'（整词），搜索仍走 evil-ex，故 `gn' / `cgn' 可用。"
   (let* ((string (or (evil-find-thing (eq direction 'forward) 'evil-word)
                      (user-error "No word under point")))
          (regex (iys--evil-ex-search-word-regex string)))
