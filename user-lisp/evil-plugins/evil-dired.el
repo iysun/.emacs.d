@@ -116,6 +116,8 @@
     (kbd "gf")       'dired-find-file
     (kbd "g?")       'dired-summary
     (kbd "gr")       'revert-buffer
+    "gd"             'iys/dired-vc-dir
+    "g="             'iys/dired-vc-root-diff
     "J"   'dired-goto-file
     (kbd "gx")       'browse-url-of-dired-file
     [remap undo] 'dired-undo

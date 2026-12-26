@@ -5,6 +5,32 @@
       dired-recursive-copies 'always
       dired-listing-switches "-alh --group-directories-first")
 
+(defun iys/dired--git-root ()
+  "返回当前 dired 条目（或目录）所在 git 仓库的根目录，找不到则 nil。"
+  (let* ((entry (ignore-errors (dired-get-filename t t)))
+         (path (expand-file-name (or entry default-directory) default-directory))
+         (dir (if (file-directory-p path) path (file-name-directory path))))
+    (when dir
+      (when-let* ((root (locate-dominating-file dir ".git")))
+        (file-name-as-directory (expand-file-name root))))))
+
+(defun iys/dired-vc-dir ()
+  "打开当前 dired 条目所在 git 仓库的 `vc-dir'。"
+  (interactive)
+  (let ((root (iys/dired--git-root)))
+    (unless root
+      (user-error "当前条目不在 git 仓库中"))
+    (vc-dir root)))
+
+(defun iys/dired-vc-root-diff ()
+  "查看当前 dired 条目所在 git 仓库的整个工作树差异。"
+  (interactive)
+  (let ((root (iys/dired--git-root)))
+    (unless root
+      (user-error "当前条目不在 git 仓库中"))
+    (let ((default-directory root))
+      (vc-root-diff nil t))))
+
 (with-eval-after-load 'dired
   ;; ⚠ 虚拟 buffer 无真实目录可 revert，须跳过自动 revert
   (define-advice dired-buffer-stale-p (:before-while (&rest args) iys/dired--no-revert-in-virtual-a)
