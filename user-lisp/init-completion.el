@@ -6,7 +6,6 @@
 (declare-function lspmux-async-prev "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
 (declare-function eglot-completion-at-point "eglot")
-(declare-function iys/hover-ui-available-p "iys-hover-ui")
 (defvar iys/lspmux-available-p)
 (defvar completion-preview-overlay-priority)
 (defvar completion-preview-inhibit-functions)
@@ -281,21 +280,29 @@ preview-only 不弹菜单，只保留行内预览。")
   :group 'completion)
 
 (defun iys/completion--preview-hook-list ()
-  '(prog-mode-hook text-mode-hook eshell-mode-hook comint-mode-hook))
+  '(prog-mode-hook text-mode-hook comint-mode-hook))
 
 (defun iys/completion--set-preview-hooks (enable)
-  "把 completion-preview-mode 挂/摘到 prog/text/eshell/comint 四个 hook 上。"
+  "把 completion-preview-mode 挂/摘到 prog/text/comint 三个 hook 上。"
   (dolist (hook (iys/completion--preview-hook-list))
     (if enable
         (add-hook hook #'completion-preview-mode)
       (remove-hook hook #'completion-preview-mode))))
 
+(defun iys/completion--eshell-preview ()
+  "eshell 始终用虚拟文本提示补全。"
+  (setq-local completion-preview-overlay-priority 1200)
+  (completion-preview-mode 1))
+
+(add-hook 'eshell-mode-hook #'iys/completion--eshell-preview)
+
 (defun iys/completion--sync-preview-buffers (enable)
-  "把已打开、属于上述四类 major-mode 的 buffer 里的 completion-preview-mode 同步到 ENABLE。"
+  "把已打开、属于上述几类 major-mode 的 buffer 里的 completion-preview-mode 同步到 ENABLE。"
   (dolist (buf (buffer-list))
     (with-current-buffer buf
-      (when (derived-mode-p 'prog-mode 'text-mode 'eshell-mode 'comint-mode)
-        (completion-preview-mode (if enable 1 -1))))))
+      (when (derived-mode-p 'prog-mode 'text-mode 'comint-mode 'eshell-mode)
+        (completion-preview-mode
+         (if (or enable (derived-mode-p 'eshell-mode)) 1 -1))))))
 
 (defun iys/completion--menu-hooks ()
   '(prog-mode-hook text-mode-hook eshell-mode-hook comint-mode-hook))

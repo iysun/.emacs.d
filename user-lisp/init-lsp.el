@@ -1,7 +1,6 @@
 ;;; init-lsp.el --- tree-sitter 模式路由 + lspmux 客户端  -*- lexical-binding: t; -*-
 
 (eval-when-compile (require 'evil))
-(require 'seq)
 (require 'init-lsp-symbols)
 
 (declare-function lspmux-client-current-connection "lspmux-client")
@@ -37,58 +36,60 @@
 
 (defconst iys/lsp-hover-buffer " *iys-lsp-hover*")
 (defvar iys/lsp-hover--visible nil)
-(defvar-local iys/lsp-hover--overlay nil)
-(defvar iys/lsp-hover--last-text nil)
 
 (defun iys/lsp-hover--hide ()
-  "隐藏 hover 虚拟文本。"
-  (when (overlayp iys/lsp-hover--overlay)
-    (delete-overlay iys/lsp-hover--overlay))
-  (setq iys/lsp-hover--overlay nil
-        iys/lsp-hover--visible nil)
-  (remove-hook 'pre-command-hook #'iys/lsp-hover--pre-command))
+  "隐藏 hover posframe。"
+  (when (fboundp 'posframe-hide)
+    (ignore-errors (posframe-hide iys/lsp-hover-buffer)))
+  (setq iys/lsp-hover--visible nil))
 
 (defun iys/lsp-hover--pre-command ()
   (when (and iys/lsp-hover--visible
-             (not (memq this-command '(iys/lsp-hover lspmux-async-hover
-                                       iys/lsp-hover-copy iys/hover-ui-copy))))
+             (not (memq this-command '(iys/lsp-hover lspmux-async-hover))))
     (iys/lsp-hover--hide)))
 
 (defun iys/lsp-hover--show (text)
-  "在行尾用虚拟文本显示 hover 文档 TEXT。"
-  (iys/lsp-hover--hide)
-  (let* ((clean (if (fboundp 'iys/hover-ui--clean-hover-text)
-                    (iys/hover-ui--clean-hover-text text)
-                  text))
-         (lines (split-string clean "\n"))
-         (shown (seq-take lines 40))
-         (body (mapconcat (lambda (line)
-                            (if (string-empty-p line)
-                                ""
-                              (concat "  " (propertize line 'face 'completion-preview))))
-                          shown
-                          "\n")))
-    (when (and (> (length lines) 40) (not (string-empty-p body)))
-      (setq body (concat body "\n  …")))
-    (unless (string-empty-p body)
-      (let ((ov (make-overlay (line-end-position) (line-end-position))))
-        (overlay-put ov 'priority 1200)
-        (overlay-put ov 'after-string (concat "\n" body))
-        (setq iys/lsp-hover--overlay ov
-              iys/lsp-hover--last-text clean
-              iys/lsp-hover--visible t)
-        (add-hook 'pre-command-hook #'iys/lsp-hover--pre-command)))))
+  "用 posframe 在光标旁显示 hover 文档 TEXT。"
+  (if (not (and (display-graphic-p) (require 'posframe nil t)))
+      (message "%s" text)
+    (with-current-buffer (get-buffer-create iys/lsp-hover-buffer)
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert text)
+        (goto-char (point-min)))
+      (setq-local truncate-lines nil
+                  word-wrap t)
+      (visual-line-mode 1))
+    (let ((bg (lspmux-async--color 'lspmux-async-default :background))
+          (fg (lspmux-async--color 'lspmux-async-default :foreground))
+          (border (or (lspmux-async--color 'lspmux-async-border :background)
+                      (lspmux-async--color 'border :background))))
+      (apply #'posframe-show
+             (append
+              (list iys/lsp-hover-buffer
+                    :position (point)
+                    :poshandler #'posframe-poshandler-point-bottom-left-corner
+                    :width lspmux-async-doc-width
+                    :max-height (1+ lspmux-async-doc-rows)
+                    :internal-border-width 1
+                    :accept-focus nil
+                    :override-parameters '((cursor-type . nil)
+                                           (no-accept-focus . t)))
+              (and (stringp bg) (list :background-color bg))
+              (and (stringp fg) (list :foreground-color fg))
+              (and (stringp border) (list :internal-border-color border)))))
+    (add-hook 'pre-command-hook #'iys/lsp-hover--pre-command)
+    (setq iys/lsp-hover--visible t)))
 
 (defun iys/lsp-hover--show-advice (orig text tick)
-  (ignore orig tick)
-  (iys/lsp-hover--show text))
+  (if (or (and (fboundp 'iys/hover-ui-available-p)
+               (iys/hover-ui-available-p))
+          (fboundp 'iys-notify-show-doc)
+          (fboundp 'iys-notify-show))
+      (funcall orig text tick)
+    (iys/lsp-hover--show text)))
 
 (with-eval-after-load 'lspmux-async
-  (advice-add 'lspmux-async--show-hover :around #'iys/lsp-hover--show-advice))
-
-;; iys-hover-ui 自己也会 advice 同一个函数，须在它之后再加一次才能盖住 hover 面板。
-(with-eval-after-load 'iys-hover-ui
-  (advice-remove 'lspmux-async--show-hover #'iys/lsp-hover--show-advice)
   (advice-add 'lspmux-async--show-hover :around #'iys/lsp-hover--show-advice))
 
 (defvar-local iys/lspmux-virtual-overlay nil
@@ -150,31 +151,13 @@
       (call-interactively #'lspmux-async-definition)
     (call-interactively #'xref-find-definitions)))
 
-(defun iys/lsp-hover-copy ()
-  "复制当前 hover 文档（虚拟文本或 Rust 面板）到 kill-ring 与剪贴板。"
+(defun iys/lsp-hover ()
+  "看光标处的文档。hover 卡片已显示时再按一次复制文档。"
   (interactive)
   (cond
    ((and (fboundp 'iys/hover-ui-copy)
          (bound-and-true-p iys/hover-ui--visible))
     (iys/hover-ui-copy))
-   ((and (bound-and-true-p iys/lsp-hover--visible)
-         (stringp iys/lsp-hover--last-text)
-         (not (string-empty-p iys/lsp-hover--last-text)))
-    (kill-new iys/lsp-hover--last-text)
-    (when (display-graphic-p)
-      (ignore-errors (gui-set-selection 'CLIPBOARD iys/lsp-hover--last-text)))
-    (message "已复制 hover 文档"))
-   (t
-    (user-error "没有可复制的 hover 文档"))))
-
-(defun iys/lsp-hover ()
-  "看光标处的文档。hover 卡片已显示时再按一次复制文档。"
-  (interactive)
-  (cond
-   ((or (and (fboundp 'iys/hover-ui-copy)
-             (bound-and-true-p iys/hover-ui--visible))
-        (bound-and-true-p iys/lsp-hover--visible))
-    (iys/lsp-hover-copy))
    ((lspmux-async--server)
     (call-interactively #'lspmux-async-hover))
    (t
@@ -186,7 +169,7 @@
     (kbd "gd") #'iys/lsp-definition
     (kbd "M-.") #'repeat
     (kbd "gh") #'iys/lsp-hover
-    (kbd "gy") #'iys/lsp-hover-copy))
+    (kbd "gy") #'iys/hover-ui-copy))
 
 (declare-function lspmux-async-complete "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
