@@ -6,7 +6,11 @@
 (declare-function lspmux-async-prev "lspmux-async")
 (declare-function lspmux-async-mode "lspmux-async")
 (declare-function eglot-completion-at-point "eglot")
+(declare-function iys/hover-ui-available-p "iys-hover-ui")
 (defvar iys/lspmux-available-p)
+(defvar completion-preview-overlay-priority)
+(defvar completion-preview-inhibit-functions)
+(defvar iys/lspmux-virtual-overlay)
 
 (progn
   (setq completion-styles '(orderless basic))
@@ -104,6 +108,11 @@ marginalia 的绝对列对齐与 icomplete 自己的列填充叠加后撑破窗�
               #'iys/completion--icomplete-flatten-align)
   (add-hook 'icomplete-minibuffer-setup-hook
             (lambda () (when icomplete-vertical-mode (setq-local truncate-lines t))))
+  (defun iys/completion--minibuffer-preview ()
+    "minibuffer 直接使用 completion-preview 虚拟文本补全。"
+    (setq-local completion-preview-overlay-priority 1200)
+    (completion-preview-mode 1))
+  (add-hook 'minibuffer-setup-hook #'iys/completion--minibuffer-preview)
   (setq icomplete-show-matches-on-no-input t)
   (setq icomplete-scroll t)
   ;; TAB 默认走 `minibuffer-complete'，orderless 下多个候选时等于没反应；改成插入当前候选。
@@ -201,6 +210,14 @@ marginalia 的绝对列对齐与 icomplete 自己的列填充叠加后撑破窗�
     (when-let* ((res (pcomplete-completions-at-point)))
       (append res '(:exclusive no)))))
 
+(defun iys/completion--minibuffer-capf ()
+  "把 minibuffer 当前补全表包装成 capf，供 completion-preview 预览。"
+  (when (and (minibufferp) minibuffer-completion-table)
+    (list (minibuffer-prompt-end) (point)
+          minibuffer-completion-table
+          :predicate minibuffer-completion-predicate
+          :exclusive 'no)))
+
 (defun iys/completion-preview--capfs ()
   "预览该用的 capf 列表。
 eshell/comint 最前放 `cape-history'（整行补历史、最近优先）；
@@ -208,9 +225,12 @@ eshell 参数位再补 `pcomplete'，emacs-lisp 补 `elisp-completion-at-point'�
 无 lspmux 时用 eglot 兜底，有 lspmux 时 LSP 候选走异步菜单，不进同步 capf。"
   (cond
    ((minibufferp)
-    (if (eq (current-local-map) minibuffer-local-shell-command-map)
-        (cl-remove-if-not #'functionp completion-at-point-functions)
-      iys/completion--preview-local-capfs))
+    (cond
+     ((eq (current-local-map) minibuffer-local-shell-command-map)
+      (cl-remove-if-not #'functionp completion-at-point-functions))
+     (minibuffer-completion-table
+      (list #'iys/completion--minibuffer-capf))
+     (t iys/completion--preview-local-capfs)))
    ((derived-mode-p 'eshell-mode)
     (append (list #'cape-history #'iys/completion-preview--eshell-pcomplete)
             iys/completion--preview-local-capfs))
@@ -236,6 +256,13 @@ eshell 参数位再补 `pcomplete'，emacs-lisp 补 `elisp-completion-at-point'�
   (setq completion-preview-minimum-symbol-length 2)
   ;; ⚠ 默认 nil = 每键同步跑一遍 capf，零防抖
   (setq completion-preview-idle-delay 0.05)
+  (defun iys/completion--inhibit-virtual-overlap-p ()
+    "lspmux 虚拟文本候选显示时让 completion-preview 让位。"
+    (and (bound-and-true-p lspmux-async-menu-mode)
+         (bound-and-true-p iys/lspmux-virtual-overlay)
+         t))
+  (add-hook 'completion-preview-inhibit-functions
+            #'iys/completion--inhibit-virtual-overlap-p)
   (dolist (cmd '(evil-delete-backward-char
                  evil-delete-backward-char-and-join
                  evil-delete-char))
