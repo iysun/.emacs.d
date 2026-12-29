@@ -80,6 +80,7 @@
 (require 'evil-ibuffer)
 (require 'evil-extra)
 (require 'init-keymaps)
+(require 'init-zig)
 (require 'init-lsp)
 (require 'iys-hover-ui)
 (require 'init-format)

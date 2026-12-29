@@ -24,6 +24,7 @@ M-x iys/check-external-programs
 | `ctags` | Universal Ctags；lspmux 建/增量符号索引 | mux 的 tags 源没有索引（不写仓库 `tags` 文件） |
 | `shfmt` | lspmux 格式化 `sh-mode` | `SPC f` 报 formatter 错误 |
 | `node` | npm 语言服务器的运行时 | html/css/ts/pyright 起不来 |
+| `zig` | `zig-ts-mode` 编译/运行/测试命令 | `zig build/run/test` 不可用 |
 | `cc` | `treesit-install-language-grammar` | 装 grammar 失败 |
 | `fcitx5-remote` | Linux/macOS：退出插入态切英文；`C-SPC` 开输入法 | 不切输入法 |
 | `im-select.exe` | Windows：同上，路径 `iys/im-select-path` | 不切输入法 |
@@ -43,6 +44,7 @@ M-x iys/check-external-programs
 | `gopls` | Go |
 | `jdtls` | 该机器的 lspmux 用户配置把 Java 指到它时才要。没配则 Java 走 ctags |
 | `rust-analyzer` | Rust |
+| `zls` | Zig（lspmux 上游） |
 
 Emacs 只连 `lspmux`。打开某种语言时 mux 才拉对应上游；上游仍要在 PATH 上（mux 按 argv 拉子进程，不负责安装）。
 

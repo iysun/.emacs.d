@@ -22,6 +22,8 @@
     (:bin "gopls" :class lang :why "Go")
     (:bin "jdtls" :class lang :why "仅当该机器的 lspmux 用户配置把 java 指到 jdtls 时需要。没配则 Java 走 ctags")
     (:bin "rust-analyzer" :class lang :why "Rust")
+    (:bin "zls" :class lang :why "Zig（lspmux 上游）")
+    (:bin "zig" :class feature :why "zig-ts-mode 的编译/运行/测试命令")
     (:bin "cc" :class feature :why "treesit-install-language-grammar 编译 grammar")
     (:bin "fcitx5-remote" :class feature :os (gnu/linux darwin) :why "退出插入态切英文；C-SPC 开输入法")
     (:bin "im-select.exe" :class feature :os (windows-nt)

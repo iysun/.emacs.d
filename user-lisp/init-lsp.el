@@ -151,7 +151,10 @@
         (python     "https://github.com/tree-sitter/tree-sitter-python")
         (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
         (c          "https://github.com/tree-sitter/tree-sitter-c")
-        (cpp        "https://github.com/tree-sitter/tree-sitter-cpp")))
+        (cpp        "https://github.com/tree-sitter/tree-sitter-cpp")
+        ;; ⚠ 钉在 2026-12-28 大重构前：zig-ts-mode 20261212.427 的 font-lock 规则与新 grammar 不兼容
+        (zig        "https://github.com/tree-sitter-grammars/tree-sitter-zig"
+                    "6479aa13f32f701c383083d8b28360ebd682fb7d")))
 
 (setq read-process-output-max (* 4 1024 1024))    ; 4MB，减少 LSP 大响应的分批 I/O
 
@@ -174,6 +177,7 @@
     (html-ts-mode       html-mode)
     (css-ts-mode        css-mode)      ; lspmux → vscode-css
     (bash-ts-mode       sh-mode)       ; lspmux → shfmt
+    (zig-ts-mode        nil)           ; 本仓 init-zig.el 简易 mode；lspmux → zls
     (java-ts-mode       java-mode))    ; 连上 lspmux；jdtls 只在用户配置里声明
   "每个元素是 (TS-MODE 原生-MODE …)，nil 表示无对应 mode。")
 
