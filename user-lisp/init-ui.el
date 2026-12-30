@@ -165,6 +165,16 @@
 (when (boundp 'enable-theme-functions)
   (add-hook 'enable-theme-functions #'iys/ui-setup-hl-line))
 
+(defun iys/ui-setup-fringe (&rest _)
+  "让 fringe 底色跟随默认背景；modus 用 `bg-dim' 会和编辑区不一致。"
+  (let ((bg (face-attribute 'default :background nil t)))
+    (when (and (stringp bg) (not (equal bg "unspecified-bg")))
+      (set-face-attribute 'fringe nil :background bg))))
+
+(add-hook 'after-init-hook #'iys/ui-setup-fringe t)
+(when (boundp 'enable-theme-functions)
+  (add-hook 'enable-theme-functions #'iys/ui-setup-fringe))
+
 (defun iys/ui--whitespace-after-on ()
   (when whitespace-mode
     (iys/ui-setup-whitespace-faces)
