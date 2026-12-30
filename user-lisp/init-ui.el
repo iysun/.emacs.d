@@ -175,6 +175,17 @@
 (when (boundp 'enable-theme-functions)
   (add-hook 'enable-theme-functions #'iys/ui-setup-fringe))
 
+(defun iys/ui-setup-line-numbers (&rest _)
+  "让行号列背景跟随默认背景；modus 给行号列铺了 `bg-dim' / `bg-active'。"
+  (let ((bg (face-attribute 'default :background nil t)))
+    (when (and (stringp bg) (not (equal bg "unspecified-bg")))
+      (dolist (face '(line-number line-number-current-line))
+        (set-face-attribute face nil :background bg)))))
+
+(add-hook 'after-init-hook #'iys/ui-setup-line-numbers t)
+(when (boundp 'enable-theme-functions)
+  (add-hook 'enable-theme-functions #'iys/ui-setup-line-numbers))
+
 (defun iys/ui--whitespace-after-on ()
   (when whitespace-mode
     (iys/ui-setup-whitespace-faces)
