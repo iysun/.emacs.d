@@ -52,6 +52,11 @@ padding 为 0 则返回 nil。
   "给 FACE 生成「只当内边距、不显边框」的 box 规格；padding 为 0 时返回 nil。"
   (iys/ui--v-box (iys/ui--bg-of face)))
 
+(defun iys/ui--modus-theme-p ()
+  "当前启用的主题是否属于 modus 系列。"
+  (seq-some (lambda (theme) (string-prefix-p "modus-" (symbol-name theme)))
+            custom-enabled-themes))
+
 (defun iys/ui--tab-block-bg (bg percent)
   "在 BG 基础上「浮起一层」：深色主题调亮、浅色主题调暗 PERCENT%，
 用作选中/悬浮标签的高亮填充色——不管当前主题深浅，视觉上都是一致的层次感，
@@ -88,8 +93,15 @@ padding 为 0 则返回 nil。
   ;; mode-line-active 是 Emacs 29+，故逐个 facep 判断
   (dolist (f '(mode-line mode-line-active mode-line-inactive))
     (when (facep f)
-      (set-face-attribute f nil :height iys/ui-mode-line-height
-                          :box (iys/ui--bar-box f))))
+      ;; modus 主题自带 :box 边框；自定义主题不要边框，用同底色 box 当内边距。
+      (let ((theme-box (face-attribute f :box nil t)))
+        (set-face-attribute f nil
+                            :height iys/ui-mode-line-height
+                            :box (if (and (iys/ui--modus-theme-p)
+                                          theme-box
+                                          (not (eq theme-box 'unspecified)))
+                                     theme-box
+                                   (iys/ui--bar-box f))))))
   (let ((bar-bg (iys/ui--bg-of 'mode-line))
         (bar-fg (or (iys/ui--real-color (face-foreground 'mode-line nil t))
                     (iys/ui--real-color (face-foreground 'default nil t))
